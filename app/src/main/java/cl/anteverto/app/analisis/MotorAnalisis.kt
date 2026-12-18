@@ -77,8 +77,14 @@ object MotorAnalisis {
      * Ej: un SMS de "su paquete está retenido en aduanas, pague en ..."
      */
     fun analizarMensaje(texto: String): ResultadoMensaje {
-        val senalesTexto = ReglasRiesgo.evaluarTexto(texto)
-        val links = ExtractorUrl.extraerUrls(texto).mapNotNull { analizarLink(it, senalesTexto) }
+        val urls = ExtractorUrl.extraerUrls(texto)
+
+        // El texto se revisa SIN los links, para no confundir palabras del link ("pago") con las del mensaje
+        val textoSinLinks = urls.fold(texto) { acumulado, url -> acumulado.replace(url, " ") }
+        val senalesTexto = ReglasRiesgo.evaluarTexto(textoSinLinks)
+        val marcaEnTexto = DetectorImitaciones.marcaMencionadaEnTexto(textoSinLinks)
+
+        val links = urls.mapNotNull { analizarLink(it, senalesTexto, marcaEnTexto) }
 
         if (links.isEmpty()) {
             val puntosTexto = senalesTexto.sumOf { it.puntos }
@@ -117,9 +123,14 @@ object MotorAnalisis {
      *
      * @param link         El link a revisar.
      * @param senalesTexto Señales del mensaje donde venía el link (opcional).
+     * @param marcaEnTexto Institución que el mensaje dice ser, si dice ser alguna (opcional).
      * @return el resultado, o null si el link no se puede leer.
      */
-    fun analizarLink(link: String, senalesTexto: List<SenalRiesgo> = emptyList()): ResultadoLink? {
+    fun analizarLink(
+        link: String,
+        senalesTexto: List<SenalRiesgo> = emptyList(),
+        marcaEnTexto: DominioOficial? = null
+    ): ResultadoLink? {
         val url = ExtractorUrl.analizar(link) ?: return null
 
         // 1) ¿Es un sitio oficial? (sin trucos de @, IP ni letras raras)
@@ -144,15 +155,27 @@ object MotorAnalisis {
         // 2) ¿Imita a alguien? + 3) señales del link y del texto
         val imitacion = DetectorImitaciones.detectar(url)
         val senalesUrl = ReglasRiesgo.evaluarUrl(url)
-        val senales = (senalesUrl + senalesTexto).sortedByDescending { it.puntos }
+        val senalesCombinadas = ReglasRiesgo.evaluarCombinadas(url, senalesTexto)
+
+        // El mensaje dice ser de una institución, pero el link no lleva a su sitio oficial
+        val senalMarca = marcaEnTexto?.let {
+            SenalRiesgo(
+                Regla.MARCA_EN_MENSAJE,
+                "El mensaje dice ser de ${it.nombre}, pero el link no lleva a su sitio oficial (${it.dominio})."
+            )
+        }
+
+        val senales = (senalesUrl + senalesCombinadas + senalesTexto + listOfNotNull(senalMarca))
+            .sortedByDescending { it.puntos }
 
         val puntos = senales.sumOf { it.puntos } + (imitacion?.let { puntosDe(it.tipo) } ?: 0)
 
-        // Imitar a una institución en el nombre del sitio es siempre peligroso
+        // Imitar a una institución (en el nombre del sitio o diciendo ser ella en el mensaje) es siempre peligroso
         val imitaEnElDominio = imitacion != null && imitacion.tipo != TipoImitacion.MARCA_EN_RUTA
+        val diceSerUnaInstitucion = senalMarca != null
 
         val nivel = when {
-            imitaEnElDominio -> NivelRiesgo.PELIGROSO
+            imitaEnElDominio || diceSerUnaInstitucion -> NivelRiesgo.PELIGROSO
             puntos >= PUNTOS_PELIGROSO -> NivelRiesgo.PELIGROSO
             puntos >= PUNTOS_SOSPECHOSO -> NivelRiesgo.SOSPECHOSO
             else -> NivelRiesgo.SEGURO
