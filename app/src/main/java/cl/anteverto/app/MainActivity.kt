@@ -4,13 +4,22 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import cl.anteverto.app.ui.inicio.PantallaInicio
 import cl.anteverto.app.ui.theme.AntevertoTheme
 
 class MainActivity : ComponentActivity() {
@@ -19,29 +28,45 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AntevertoTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                AppAnteverto()
             }
         }
     }
 }
 
+/**
+ * Controla qué pantalla se muestra.
+ * (Más adelante esto se reemplaza por navegación entre varias pantallas.)
+ */
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
+fun AppAnteverto() {
+    var mostrarInicio by rememberSaveable { mutableStateOf(true) }
+
+    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+        if (mostrarInicio) {
+            PantallaInicio(
+                onComenzar = { mostrarInicio = false },
+                modifier = Modifier.padding(innerPadding)
+            )
+        } else {
+            PantallaTemporal(modifier = Modifier.padding(innerPadding))
+        }
+    }
 }
 
-@Preview(showBackground = true)
+/** Pantalla provisoria hasta que hagamos la pantalla "Revisar link". */
 @Composable
-fun GreetingPreview() {
-    AntevertoTheme {
-        Greeting("Android")
+private fun PantallaTemporal(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "Aquí irá la pantalla para revisar mensajes.",
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center
+        )
     }
 }

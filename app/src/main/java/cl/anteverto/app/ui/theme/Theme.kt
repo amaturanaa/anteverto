@@ -1,57 +1,59 @@
 package cl.anteverto.app.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+/** Modo claro: fondo pergamino, púrpura imperial y oro viejo. */
+private val EsquemaClaro = lightColorScheme(
+    primary = PurpuraImperial,
+    onPrimary = Blanco,
+    primaryContainer = PurpuraSuave,
+    onPrimaryContainer = PurpuraProfundo,
+    secondary = OroViejo,
+    onSecondary = Blanco,
+    background = Pergamino,
+    onBackground = TextoOscuro,
+    surface = Pergamino,
+    onSurface = TextoOscuro,
+    surfaceVariant = PergaminoOscuro,
+    onSurfaceVariant = TextoGris,
+    outline = TextoGris,
+    error = RojoPeligro,
+    onError = Blanco
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+/** Modo oscuro: fondo grafito, púrpura imperial y dorado. */
+private val EsquemaOscuro = darkColorScheme(
+    primary = PurpuraImperialClaro,
+    onPrimary = Blanco,
+    primaryContainer = PurpuraProfundo,
+    onPrimaryContainer = PurpuraSuave,
+    secondary = Dorado,
+    onSecondary = Grafito,
+    background = Grafito,
+    onBackground = TextoClaro,
+    surface = Grafito,
+    onSurface = TextoClaro,
+    surfaceVariant = GrafitoClaro,
+    onSurfaceVariant = TextoGrisClaro,
+    outline = TextoGrisClaro,
+    error = RojoPeligro,
+    onError = Blanco
 )
 
+/**
+ * Tema de Anteverto. Usa modo claro u oscuro según la configuración del celular.
+ */
 @Composable
 fun AntevertoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) EsquemaOscuro else EsquemaClaro,
         typography = Typography,
         content = content
     )
