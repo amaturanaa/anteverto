@@ -145,6 +145,40 @@ object DetectorImitaciones {
     }
 
     /**
+     * Nombres de marcas que también son palabras comunes en español
+     * ("claro que sí", "voy a París"). No se buscan en el texto del mensaje.
+     */
+    private val nombresComunes = setOf("claro", "paris", "lider", "enjoy", "dreams", "correos", "polla", "loto", "tag")
+
+    /** Siglas cortas que sí se buscan en el texto, como palabra completa ("TGR:", "SII"). */
+    private val siglasEnTexto = setOf("tgr", "sii", "bci", "ips", "cmf", "pdi", "scj", "dhl", "wom")
+
+    /**
+     * Busca si el texto del mensaje dice venir de una institución de la lista blanca.
+     * Ej: "TGR: su vehículo tiene infracciones..." → Tesorería (tgr.cl).
+     * El texto debe venir SIN los links (para no confundir la marca del link con la del mensaje).
+     */
+    fun marcaMencionadaEnTexto(texto: String): DominioOficial? {
+        val limpio = ReglasRiesgo.sinTildes(texto.lowercase())
+        val palabras = limpio.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.toSet()
+        val compacto = palabras.joinToString(" ")
+
+        return ListaBlanca.dominios.firstOrNull { oficial ->
+            val nombre = ReglasRiesgo.sinTildes(oficial.nombre.lowercase())
+                .split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.joinToString(" ")
+            val nombreCuenta = nombre !in nombresComunes && Regex("\\b${Regex.escape(nombre)}\\b").containsMatchIn(compacto)
+            val claveCuenta = oficial.palabrasClave.any { clave ->
+                when {
+                    clave in nombresComunes -> false
+                    clave.length <= 3 -> clave in siglasEnTexto && clave in palabras
+                    else -> clave in palabras
+                }
+            }
+            nombreCuenta || claveCuenta
+        }
+    }
+
+    /**
      * Decide si una palabra clave aparece en el host.
      * Las palabras largas (6+ letras) se buscan dentro del texto; las cortas ("bci", "wom", "tag")
      * solo cuentan si son una parte completa, para no confundir "tag" con "instagram".
