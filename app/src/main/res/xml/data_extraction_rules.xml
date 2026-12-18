@@ -1,19 +1,14 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
--->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seguridad: el historial nunca sale del celular (ni a Google Drive ni a otro equipo) -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="database" path="anteverto.db" />
+        <exclude domain="database" path="anteverto.db-shm" />
+        <exclude domain="database" path="anteverto.db-wal" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="database" path="anteverto.db" />
+        <exclude domain="database" path="anteverto.db-shm" />
+        <exclude domain="database" path="anteverto.db-wal" />
     </device-transfer>
-    -->
 </data-extraction-rules>

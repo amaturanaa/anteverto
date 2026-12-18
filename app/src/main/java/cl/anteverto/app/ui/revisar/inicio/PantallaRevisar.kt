@@ -5,38 +5,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import cl.anteverto.app.analisis.NivelRiesgo
-import cl.anteverto.app.analisis.ResultadoMensaje
 import cl.anteverto.app.ui.theme.AntevertoTheme
-import cl.anteverto.app.ui.theme.FondoPeligro
-import cl.anteverto.app.ui.theme.FondoSeguro
-import cl.anteverto.app.ui.theme.FondoSospechoso
-import cl.anteverto.app.ui.theme.NaranjoSospechoso
-import cl.anteverto.app.ui.theme.RojoPeligro
-import cl.anteverto.app.ui.theme.TextoOscuro
-import cl.anteverto.app.ui.theme.VerdeSeguro
 
 /**
  * Pantalla donde la persona pega el mensaje o link que recibió y lo revisa.
@@ -44,7 +33,8 @@ import cl.anteverto.app.ui.theme.VerdeSeguro
 @Composable
 fun PantallaRevisar(
     viewModel: RevisarViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onVerHistorial: () -> Unit = {}
 ) {
     val portapapeles = LocalClipboardManager.current
     val botonRedondeado = RoundedCornerShape(16.dp)
@@ -77,6 +67,9 @@ fun PantallaRevisar(
                 .heightIn(min = 160.dp),
             textStyle = MaterialTheme.typography.bodyLarge,
             label = { Text("Mensaje o link") },
+            supportingText = {
+                Text("${viewModel.texto.length} de ${RevisarViewModel.LIMITE_CARACTERES} caracteres")
+            },
             minLines = 5
         )
 
@@ -122,53 +115,22 @@ fun PantallaRevisar(
             )
         }
 
-        viewModel.resultado?.let { resultado ->
-            TarjetaResumen(resultado)
-        }
-    }
-}
-
-/**
- * Resumen del resultado: color + símbolo + texto (nunca solo el color).
- * En la siguiente tarjeta se reemplaza por la pantalla de resultado completa.
- */
-@Composable
-private fun TarjetaResumen(resultado: ResultadoMensaje) {
-    val fondo: Color
-    val color: Color
-    val simbolo: String
-    when (resultado.nivel) {
-        NivelRiesgo.PELIGROSO -> { fondo = FondoPeligro; color = RojoPeligro; simbolo = "✖" }
-        NivelRiesgo.SOSPECHOSO -> { fondo = FondoSospechoso; color = NaranjoSospechoso; simbolo = "⚠" }
-        NivelRiesgo.SEGURO -> { fondo = FondoSeguro; color = VerdeSeguro; simbolo = "✔" }
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = fondo)
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        // Botón al historial: con borde y ancho completo, para que se note que se puede tocar
+        OutlinedButton(
+            onClick = onVerHistorial,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp),
+            shape = botonRedondeado
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(text = simbolo, fontSize = 32.sp, color = color)
-                Text(
-                    text = resultado.titulo,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = color,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            // El reloj es decorativo: el lector de pantalla solo lee el texto
             Text(
-                text = resultado.consejo,
-                style = MaterialTheme.typography.bodyLarge,
-                color = TextoOscuro
+                text = "🕘",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clearAndSetSemantics { }
             )
+            Spacer(Modifier.width(10.dp))
+            Text("Mensajes revisados", style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -178,7 +140,6 @@ private fun TarjetaResumen(resultado: ResultadoMensaje) {
 private fun PantallaRevisarPreview() {
     val viewModel = RevisarViewModel().apply {
         cambiarTexto("Correos Chile: su paquete está retenido. Pague las tasas en https://correoschile-tasas.top/pago")
-        revisar()
     }
     AntevertoTheme(darkTheme = false) {
         PantallaRevisar(viewModel = viewModel)
@@ -193,11 +154,7 @@ private fun PantallaRevisarPreview() {
 )
 @Composable
 private fun PantallaRevisarOscuroPreview() {
-    val viewModel = RevisarViewModel().apply {
-        cambiarTexto("Revisa tu Aporte Familiar en https://www.aportefamiliar.cl")
-        revisar()
-    }
     AntevertoTheme(darkTheme = true) {
-        PantallaRevisar(viewModel = viewModel)
+        PantallaRevisar(viewModel = RevisarViewModel())
     }
 }

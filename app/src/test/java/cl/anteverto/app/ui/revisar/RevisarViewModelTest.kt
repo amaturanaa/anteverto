@@ -61,4 +61,40 @@ class RevisarViewModelTest {
         assertNull(vm.resultado)
         assertNull(vm.aviso)
     }
+
+    // ---------- Seguridad: límite de largo (evita ReDoS) ----------
+
+    @Test
+    fun unTextoMuyLargoSeCortaYMuestraUnAviso() {
+        val vm = RevisarViewModel()
+        vm.cambiarTexto("a".repeat(20_000))
+        assertEquals(RevisarViewModel.LIMITE_CARACTERES, vm.texto.length)
+        assertNotNull(vm.aviso)
+    }
+
+    @Test
+    fun pegarUnTextoMuyLargoTambienSeCorta() {
+        val vm = RevisarViewModel()
+        vm.pegar("b".repeat(10_000))
+        assertEquals(RevisarViewModel.LIMITE_CARACTERES, vm.texto.length)
+    }
+
+    @Test
+    fun unTextoNormalNoMuestraAviso() {
+        val vm = RevisarViewModel()
+        vm.cambiarTexto("Hola, ¿cómo estás?")
+        assertNull(vm.aviso)
+    }
+
+    // ---------- Navegación ----------
+
+    @Test
+    fun volverQuitaElResultadoPeroMantieneElTexto() {
+        val vm = RevisarViewModel()
+        vm.cambiarTexto("https://bit.ly/abc")
+        vm.revisar()
+        vm.volver()
+        assertNull(vm.resultado)
+        assertEquals("https://bit.ly/abc", vm.texto)
+    }
 }
