@@ -1,6 +1,7 @@
 package cl.anteverto.app.ui.resultado
 
 import android.content.res.Configuration
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,15 +13,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -30,13 +38,16 @@ import androidx.compose.ui.unit.sp
 import cl.anteverto.app.analisis.MotorAnalisis
 import cl.anteverto.app.analisis.ResultadoLink
 import cl.anteverto.app.analisis.ResultadoMensaje
+import cl.anteverto.app.seguridad.AbridorLinks
+import cl.anteverto.app.seguridad.DecisionApertura
+import cl.anteverto.app.seguridad.PoliticaApertura
 import cl.anteverto.app.ui.componentes.estiloDe
 import cl.anteverto.app.ui.theme.AntevertoTheme
 import cl.anteverto.app.ui.theme.TextoOscuro
 
 /**
  * Muestra el resultado del análisis: el veredicto grande, a dónde lleva
- * realmente cada link y por qué lo consideramos seguro, sospechoso o peligroso.
+ * realmente cada link, por qué, y (solo si es seguro hacerlo) un botón para abrirlo.
  */
 @Composable
 fun PantallaResultado(
@@ -45,6 +56,13 @@ fun PantallaResultado(
     onRevisarOtro: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val contexto = LocalContext.current
+    val abrir: (String) -> Unit = { url ->
+        if (!AbridorLinks.abrir(contexto, url)) {
+            Toast.makeText(contexto, "No pudimos abrir el link en este celular.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -65,7 +83,12 @@ fun PantallaResultado(
         if (resultado.tieneLinks) {
             val varios = resultado.links.size > 1
             resultado.links.forEachIndexed { indice, link ->
-                TarjetaLink(link = link, numero = if (varios) indice + 1 else null)
+                TarjetaLink(
+                    link = link,
+                    numero = if (varios) indice + 1 else null,
+                    decision = PoliticaApertura.decidir(link, resultado.nivel),
+                    onAbrir = abrir
+                )
             }
         } else if (resultado.senalesTexto.isNotEmpty()) {
             TarjetaMotivos(
@@ -103,7 +126,6 @@ private fun TarjetaVeredicto(resultado: ResultadoMensaje) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // El símbolo es decorativo: el lector de pantalla lee la palabra de abajo
             Text(
                 text = estilo.simbolo,
                 fontSize = 56.sp,
@@ -131,9 +153,14 @@ private fun TarjetaVeredicto(resultado: ResultadoMensaje) {
     }
 }
 
-/** Detalle de un link: a qué sitio lleva de verdad y los motivos. */
+/** Detalle de un link: a qué sitio lleva de verdad, los motivos y si se puede abrir. */
 @Composable
-private fun TarjetaLink(link: ResultadoLink, numero: Int?) {
+private fun TarjetaLink(
+    link: ResultadoLink,
+    numero: Int?,
+    decision: DecisionApertura,
+    onAbrir: (String) -> Unit
+) {
     val estilo = estiloDe(link.nivel)
     val colorTexto = MaterialTheme.colorScheme.onSurface
     val colorSuave = MaterialTheme.colorScheme.onSurfaceVariant
@@ -172,8 +199,7 @@ private fun TarjetaLink(link: ResultadoLink, numero: Int?) {
                 color = colorTexto
             )
 
-            // Si el nombre largo esconde otro sitio, lo decimos claro
-            if (link.url.host != link.url.dominioRegistrable && !link.url.host.removePrefix("www.").equals(link.url.dominioRegistrable)) {
+            if (link.url.host.removePrefix("www.") != link.url.dominioRegistrable) {
                 Text(
                     text = "El sitio real es: ${link.url.dominioRegistrable}",
                     style = MaterialTheme.typography.titleMedium,
@@ -182,16 +208,138 @@ private fun TarjetaLink(link: ResultadoLink, numero: Int?) {
             }
 
             if (link.motivos.isNotEmpty()) {
-                Text(
-                    text = "Por qué:",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colorTexto
-                )
-                link.motivos.forEach { motivo ->
-                    FilaMotivo(motivo)
-                }
+                Text("Por qué:", style = MaterialTheme.typography.titleMedium, color = colorTexto)
+                link.motivos.forEach { FilaMotivo(it) }
+            }
+
+            when (decision) {
+                is DecisionApertura.Bloqueada -> AvisoBloqueado(decision.motivo)
+                is DecisionApertura.Permitida -> BotonAbrirConConfirmacion(decision, onAbrir)
             }
         }
+    }
+}
+
+/** Cuando el link no se puede abrir: no hay botón, solo la explicación. */
+@Composable
+private fun AvisoBloqueado(motivo: String) {
+    val estilo = estiloDe(cl.anteverto.app.analisis.NivelRiesgo.PELIGROSO)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = estilo.fondo)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "🔒",
+                fontSize = 22.sp,
+                modifier = Modifier.clearAndSetSemantics { }
+            )
+            Text(
+                text = "No se puede abrir. $motivo",
+                style = MaterialTheme.typography.bodyLarge,
+                color = TextoOscuro,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+/**
+ * Botón para abrir con confirmación.
+ * paso 0 = nada abierto, 1 = primera confirmación, 2 = segunda (solo sospechosos).
+ */
+@Composable
+private fun BotonAbrirConConfirmacion(
+    decision: DecisionApertura.Permitida,
+    onAbrir: (String) -> Unit
+) {
+    var paso by rememberSaveable { mutableIntStateOf(0) }
+
+    OutlinedButton(
+        onClick = { paso = 1 },
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Text(
+            text = if (decision.dobleConfirmacion) "Abrir de todas formas" else "Abrir sitio",
+            style = MaterialTheme.typography.labelLarge
+        )
+    }
+
+    // Primera confirmación: muestra el sitio real en grande
+    if (paso == 1) {
+        AlertDialog(
+            onDismissRequest = { paso = 0 },
+            title = { Text("¿Abrir este sitio?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Vas a entrar a:", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = decision.sitio,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    decision.advertencia?.let {
+                        Text(it, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (decision.dobleConfirmacion) {
+                            paso = 2
+                        } else {
+                            paso = 0
+                            onAbrir(decision.url)
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Sí, abrir") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { paso = 0 },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("No, volver") }
+            }
+        )
+    }
+
+    // Segunda confirmación (sospechosos): lo seguro es el botón destacado
+    if (paso == 2) {
+        AlertDialog(
+            onDismissRequest = { paso = 0 },
+            title = { Text("¿Estás seguro?") },
+            text = {
+                Text(
+                    "Este sitio podría intentar robar tus datos. Si te pide claves, tu RUT o datos " +
+                            "de tarjeta, ciérralo de inmediato.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { paso = 0 },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("No abrir") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        paso = 0
+                        onAbrir(decision.url)
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Abrir igual") }
+            }
+        )
     }
 }
 
@@ -207,11 +355,7 @@ private fun TarjetaMotivos(titulo: String, motivos: List<String>) {
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = titulo,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Text(titulo, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             motivos.forEach { FilaMotivo(it) }
         }
     }
@@ -230,7 +374,7 @@ private fun FilaMotivo(motivo: String) {
     }
 }
 
-@Preview(name = "Resultado peligroso", showBackground = true, heightDp = 1100)
+@Preview(name = "Resultado peligroso (bloqueado)", showBackground = true, heightDp = 1200)
 @Composable
 private fun PantallaResultadoPeligrosoPreview() {
     val resultado = MotorAnalisis.analizarMensaje(
@@ -241,10 +385,19 @@ private fun PantallaResultadoPeligrosoPreview() {
     }
 }
 
+@Preview(name = "Resultado sospechoso", showBackground = true, heightDp = 1100)
+@Composable
+private fun PantallaResultadoSospechosoPreview() {
+    val resultado = MotorAnalisis.analizarMensaje("Mira esta receta http://recetas-abuela.xyz/pan")
+    AntevertoTheme(darkTheme = false) {
+        PantallaResultado(resultado = resultado, onVolver = {}, onRevisarOtro = {})
+    }
+}
+
 @Preview(
     name = "Resultado seguro (oscuro)",
     showBackground = true,
-    heightDp = 900,
+    heightDp = 1000,
     uiMode = Configuration.UI_MODE_NIGHT_YES
 )
 @Composable

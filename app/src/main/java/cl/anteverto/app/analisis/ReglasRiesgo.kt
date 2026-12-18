@@ -59,6 +59,9 @@ object ReglasRiesgo {
         "shorturl.asia", "short.gy", "v.gd"
     )
 
+    /** true si el dominio es un acortador de links (bit.ly, tinyurl.com...). */
+    fun esAcortado(dominio: String): Boolean = dominio.lowercase() in acortadores
+
     /** Extensiones baratas o gratuitas que se usan mucho en estafas. */
     private val extensionesSospechosas = setOf(
         "top", "xyz", "site", "online", "shop", "store", "live", "click", "link", "icu", "buzz",
