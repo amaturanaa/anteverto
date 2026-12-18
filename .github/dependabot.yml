@@ -1,5 +1,3 @@
-# Revisa cada semana si hay versiones nuevas de las librerías
-# y crea un PR automático para actualizarlas.
 version: 2
 updates:
   - package-ecosystem: "gradle"
@@ -7,7 +5,14 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+
+  - package-ecosystem: "maven"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
     commit-message:
       prefix: "chore"
 
