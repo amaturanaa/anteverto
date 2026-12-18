@@ -20,6 +20,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Mide qué parte del código recorren las pruebas unitarias (JaCoCo)
+            enableUnitTestCoverage = true
+        }
         release {
             optimization {
                 enable = true
