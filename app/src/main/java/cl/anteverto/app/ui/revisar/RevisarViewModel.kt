@@ -8,15 +8,28 @@ import androidx.lifecycle.viewModelScope
 import cl.anteverto.app.analisis.MotorAnalisis
 import cl.anteverto.app.analisis.ResultadoMensaje
 import cl.anteverto.app.datos.RepositorioHistorial
+import cl.anteverto.app.remoto.CombinadorResultados
+import cl.anteverto.app.remoto.EstadoEnLinea
+import cl.anteverto.app.remoto.PreparadorUrls
+import cl.anteverto.app.remoto.VeredictoRemoto
+import cl.anteverto.app.remoto.VerificadorRemoto
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
  * Guarda el estado de la pantalla "Revisar":
  * el texto que pegó la persona, el resultado del análisis y los avisos.
  * Al estar en un ViewModel, no se pierde si se gira el celular.
+ *
+ * Flujo: primero se muestra al instante la revisión del celular, y después
+ * (si hay internet) se mejora con la revisión en línea del servidor.
  */
 class RevisarViewModel(
-    private val historial: RepositorioHistorial? = null
+    private val historial: RepositorioHistorial? = null,
+    private val verificador: VerificadorRemoto? = null
 ) : ViewModel() {
 
     companion object {
@@ -37,6 +50,13 @@ class RevisarViewModel(
     var aviso by mutableStateOf<String?>(null)
         private set
 
+    var estadoEnLinea by mutableStateOf(EstadoEnLinea.NO_APLICA)
+        private set
+
+    /** Cambia cada vez que se revisa o se edita, para descartar respuestas viejas del servidor. */
+    private var revision = 0
+    private var trabajoEnLinea: Job? = null
+
     fun cambiarTexto(nuevo: String) {
         if (nuevo.length > LIMITE_CARACTERES) {
             texto = nuevo.take(LIMITE_CARACTERES)
@@ -46,6 +66,7 @@ class RevisarViewModel(
             aviso = null
         }
         resultado = null
+        cancelarEnLinea()
     }
 
     fun pegar(textoCopiado: String?) {
@@ -62,10 +83,41 @@ class RevisarViewModel(
             return
         }
         aviso = null
-        val nuevo = MotorAnalisis.analizarMensaje(texto)
-        resultado = nuevo
-        historial?.let { repo ->
-            viewModelScope.launch { repo.guardar(nuevo) }
+        cancelarEnLinea()
+
+        // 1) Revisión del celular: inmediata y sin internet
+        val local = MotorAnalisis.analizarMensaje(texto)
+        resultado = local
+
+        val urls = PreparadorUrls.urlsARevisar(local)
+        val remoto = verificador
+        if (remoto == null || urls.isEmpty()) {
+            estadoEnLinea = EstadoEnLinea.NO_APLICA
+            guardarEnHistorial(local)
+            return
+        }
+
+        // 2) Revisión en línea: solo se envían las URLs limpias, nunca el mensaje
+        estadoEnLinea = EstadoEnLinea.REVISANDO
+        val miRevision = revision
+        trabajoEnLinea = viewModelScope.launch {
+            val respuestas = coroutineScope {
+                urls.map { url -> async { url to remoto.verificar(url) } }.awaitAll()
+            }
+            if (miRevision != revision) return@launch   // la persona ya cambió el texto
+
+            val remotos = respuestas.mapNotNull { (url, r) -> r?.let { url to it } }.toMap()
+            val final = CombinadorResultados.combinar(local, remotos)
+
+            // Si la persona ya volvió atrás, no se le abre de nuevo la pantalla de resultado
+            if (resultado != null) resultado = final
+
+            estadoEnLinea = if (remotos.values.any { it.veredicto != VeredictoRemoto.NO_REVISADO }) {
+                EstadoEnLinea.LISTO
+            } else {
+                EstadoEnLinea.NO_DISPONIBLE
+            }
+            guardarEnHistorial(final)
         }
     }
 
@@ -77,5 +129,19 @@ class RevisarViewModel(
         texto = ""
         resultado = null
         aviso = null
+        cancelarEnLinea()
+    }
+
+    private fun cancelarEnLinea() {
+        revision++
+        trabajoEnLinea?.cancel()
+        trabajoEnLinea = null
+        estadoEnLinea = EstadoEnLinea.NO_APLICA
+    }
+
+    private fun guardarEnHistorial(r: ResultadoMensaje) {
+        historial?.let { repo ->
+            viewModelScope.launch { repo.guardar(r) }
+        }
     }
 }

@@ -18,6 +18,8 @@ enum class NivelRiesgo {
  * @param titulo     Frase corta y grande para la pantalla (ej. "Peligroso: no abras este link").
  * @param motivos    Explicaciones simples, de la más importante a la menos importante.
  * @param consejo    Qué debe hacer la persona.
+ * @param destinoReal     Si era un link acortado, a dónde lleva realmente (lo informa el servidor).
+ * @param revisadoEnLinea true si también se revisó con Google Safe Browsing a través del servidor.
  */
 data class ResultadoLink(
     val url: UrlAnalizada,
@@ -27,7 +29,9 @@ data class ResultadoLink(
     val imitacion: Imitacion?,
     val titulo: String,
     val motivos: List<String>,
-    val consejo: String
+    val consejo: String,
+    val destinoReal: String? = null,
+    val revisadoEnLinea: Boolean = false
 )
 
 /**

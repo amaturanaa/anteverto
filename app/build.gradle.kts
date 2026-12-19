@@ -24,12 +24,16 @@ android {
         debug {
             // Mide qué parte del código recorren las pruebas unitarias (JaCoCo)
             enableUnitTestCoverage = true
+            // El backend en tu PC: el emulador ve "localhost" del PC como 10.0.2.2
+            buildConfigField("String", "URL_BACKEND", "\"http://127.0.0.1:8080/\"")
         }
         release {
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
+            // Versión final: SOLO https (se cambia cuando el servidor esté publicado)
+            buildConfigField("String", "URL_BACKEND", "\"https://api.anteverto.cl/\"")
         }
     }
     compileOptions {
@@ -38,6 +42,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -60,4 +65,6 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.gson)
 }

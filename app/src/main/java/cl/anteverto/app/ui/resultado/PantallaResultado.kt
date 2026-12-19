@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +18,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -35,9 +37,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cl.anteverto.app.analisis.ExtractorUrl
 import cl.anteverto.app.analisis.MotorAnalisis
 import cl.anteverto.app.analisis.ResultadoLink
 import cl.anteverto.app.analisis.ResultadoMensaje
+import cl.anteverto.app.remoto.EstadoEnLinea
 import cl.anteverto.app.seguridad.AbridorLinks
 import cl.anteverto.app.seguridad.DecisionApertura
 import cl.anteverto.app.seguridad.PoliticaApertura
@@ -54,7 +58,8 @@ fun PantallaResultado(
     resultado: ResultadoMensaje,
     onVolver: () -> Unit,
     onRevisarOtro: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    estadoEnLinea: EstadoEnLinea = EstadoEnLinea.NO_APLICA
 ) {
     val contexto = LocalContext.current
     val abrir: (String) -> Unit = { url ->
@@ -79,6 +84,7 @@ fun PantallaResultado(
         }
 
         TarjetaVeredicto(resultado)
+        AvisoEnLinea(estadoEnLinea)
 
         if (resultado.tieneLinks) {
             val varios = resultado.links.size > 1
@@ -106,6 +112,31 @@ fun PantallaResultado(
         ) {
             Text("Revisar otro mensaje", style = MaterialTheme.typography.labelLarge)
         }
+    }
+}
+
+/** Cuenta si el resultado también se revisó en línea (o por qué no). */
+@Composable
+private fun AvisoEnLinea(estado: EstadoEnLinea) {
+    val texto = when (estado) {
+        EstadoEnLinea.NO_APLICA -> return
+        EstadoEnLinea.REVISANDO -> "Consultando también a Google…"
+        EstadoEnLinea.LISTO -> "Revisado también con Google Safe Browsing."
+        EstadoEnLinea.NO_DISPONIBLE ->
+            "No se pudo revisar en línea. Este resultado es solo con la revisión del celular."
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (estado == EstadoEnLinea.REVISANDO) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
+        }
+        Text(
+            text = texto,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -203,6 +234,17 @@ private fun TarjetaLink(
                 Text(
                     text = "El sitio real es: ${link.url.dominioRegistrable}",
                     style = MaterialTheme.typography.titleMedium,
+                    color = colorTexto
+                )
+            }
+
+            // Si era un link acortado, el servidor descubrió a dónde lleva realmente
+            link.destinoReal?.let { destino ->
+                Text("Este link acortado lleva realmente a:", style = MaterialTheme.typography.bodyMedium, color = colorSuave)
+                Text(
+                    text = ExtractorUrl.analizar(destino)?.host ?: destino,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
                     color = colorTexto
                 )
             }
@@ -381,16 +423,26 @@ private fun PantallaResultadoPeligrosoPreview() {
         "BancoEstado: su cuenta fue bloqueada. Ingrese a https://bancoestado.cl.verificar.xyz/login"
     )
     AntevertoTheme(darkTheme = false) {
-        PantallaResultado(resultado = resultado, onVolver = {}, onRevisarOtro = {})
+        PantallaResultado(
+            resultado = resultado,
+            onVolver = {},
+            onRevisarOtro = {},
+            estadoEnLinea = EstadoEnLinea.LISTO
+        )
     }
 }
 
-@Preview(name = "Resultado sospechoso", showBackground = true, heightDp = 1100)
+@Preview(name = "Resultado sospechoso (revisando)", showBackground = true, heightDp = 1100)
 @Composable
 private fun PantallaResultadoSospechosoPreview() {
     val resultado = MotorAnalisis.analizarMensaje("Mira esta receta http://recetas-abuela.xyz/pan")
     AntevertoTheme(darkTheme = false) {
-        PantallaResultado(resultado = resultado, onVolver = {}, onRevisarOtro = {})
+        PantallaResultado(
+            resultado = resultado,
+            onVolver = {},
+            onRevisarOtro = {},
+            estadoEnLinea = EstadoEnLinea.REVISANDO
+        )
     }
 }
 
