@@ -2,4 +2,11 @@
 <resources>
 
     <style name="Theme.Anteverto" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Pantalla de carga: solo el fondo (pergamino o grafito). El logo se anima en la pantalla de inicio -->
+    <style name="Theme.Anteverto.Inicio" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/fondo_inicio</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_vacio</item>
+        <item name="postSplashScreenTheme">@style/Theme.Anteverto</item>
+    </style>
 </resources>
