@@ -7,4 +7,7 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Fondo de la pantalla de carga: el mismo de la pantalla de inicio (modo claro: pergamino) -->
+    <color name="fondo_inicio">#F3EDE0</color>
 </resources>
