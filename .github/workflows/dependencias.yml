@@ -1,0 +1,51 @@
+name: Dependencias
+
+# OWASP A06: componentes vulnerables o desactualizados.
+# 1) Envía a GitHub la lista COMPLETA de librerías (también las que vienen dentro de otras).
+# 2) En cada PR la compara con main y BLOQUEA el PR si agrega una librería
+#    con vulnerabilidades conocidas de severidad moderada o mayor.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  grafo:
+    name: Grafo de dependencias
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # solo para enviar la lista de librerías a GitHub
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - run: chmod +x gradlew backend/mvnw
+
+      - name: App (Gradle)
+        uses: gradle/actions/dependency-submission@v6
+
+      - name: Backend (Maven)
+        uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c # v6.0.1
+        with:
+          directory: backend
+
+  revision:
+    name: Revisión de dependencias
+    if: github.event_name == 'pull_request'
+    needs: grafo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          retry-on-snapshot-warnings: true
+          retry-on-snapshot-warnings-timeout: 300
