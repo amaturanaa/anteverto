@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.anteverto.app.datos.BaseDatosAnteverto
 import cl.anteverto.app.datos.RepositorioHistorialRoom
 import cl.anteverto.app.remoto.ClienteApi
+import cl.anteverto.app.remoto.ReportadorBackend
 import cl.anteverto.app.remoto.VerificadorBackend
 import cl.anteverto.app.ui.historial.HistorialViewModel
 import cl.anteverto.app.ui.historial.PantallaHistorial
@@ -38,12 +39,12 @@ class MainActivity : ComponentActivity() {
     }
 
     /** El servidor de Anteverto. La dirección cambia según la versión (ver build.gradle.kts). */
-    private val verificador by lazy {
-        VerificadorBackend(ClienteApi.crear(BuildConfig.URL_BACKEND))
-    }
+    private val api by lazy { ClienteApi.crear(BuildConfig.URL_BACKEND) }
+    private val verificador by lazy { VerificadorBackend(api) }
+    private val reportador by lazy { ReportadorBackend(api) }
 
     private val revisarViewModel: RevisarViewModel by viewModels {
-        viewModelFactory { initializer { RevisarViewModel(repositorio, verificador) } }
+        viewModelFactory { initializer { RevisarViewModel(repositorio, verificador, reportador) } }
     }
 
     private val historialViewModel: HistorialViewModel by viewModels {
@@ -106,7 +107,9 @@ fun AppAnteverto(
                     onVolver = { revisarViewModel.volver() },
                     onRevisarOtro = { revisarViewModel.limpiar() },
                     modifier = modificador,
-                    estadoEnLinea = revisarViewModel.estadoEnLinea
+                    estadoEnLinea = revisarViewModel.estadoEnLinea,
+                    estadoReportes = revisarViewModel.reportes,
+                    onReportar = { url -> revisarViewModel.reportar(url) }
                 )
             }
 

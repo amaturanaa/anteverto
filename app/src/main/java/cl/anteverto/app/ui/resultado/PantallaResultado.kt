@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,16 +43,19 @@ import cl.anteverto.app.analisis.MotorAnalisis
 import cl.anteverto.app.analisis.ResultadoLink
 import cl.anteverto.app.analisis.ResultadoMensaje
 import cl.anteverto.app.remoto.EstadoEnLinea
+import cl.anteverto.app.remoto.EstadoReporte
 import cl.anteverto.app.seguridad.AbridorLinks
 import cl.anteverto.app.seguridad.DecisionApertura
 import cl.anteverto.app.seguridad.PoliticaApertura
+import cl.anteverto.app.seguridad.PoliticaReporte
 import cl.anteverto.app.ui.componentes.estiloDe
 import cl.anteverto.app.ui.theme.AntevertoTheme
 import cl.anteverto.app.ui.theme.TextoOscuro
 
 /**
  * Muestra el resultado del análisis: el veredicto grande, a dónde lleva
- * realmente cada link, por qué, y (solo si es seguro hacerlo) un botón para abrirlo.
+ * realmente cada link, por qué, (solo si es seguro hacerlo) un botón para abrirlo
+ * y, si el link es de estafa, un botón para reportarlo.
  */
 @Composable
 fun PantallaResultado(
@@ -59,7 +63,9 @@ fun PantallaResultado(
     onVolver: () -> Unit,
     onRevisarOtro: () -> Unit,
     modifier: Modifier = Modifier,
-    estadoEnLinea: EstadoEnLinea = EstadoEnLinea.NO_APLICA
+    estadoEnLinea: EstadoEnLinea = EstadoEnLinea.NO_APLICA,
+    estadoReportes: Map<String, EstadoReporte> = emptyMap(),
+    onReportar: ((String) -> Unit)? = null
 ) {
     val contexto = LocalContext.current
     val abrir: (String) -> Unit = { url ->
@@ -89,11 +95,15 @@ fun PantallaResultado(
         if (resultado.tieneLinks) {
             val varios = resultado.links.size > 1
             resultado.links.forEachIndexed { indice, link ->
+                val urlReporte = if (onReportar != null) PoliticaReporte.urlAReportar(link) else null
                 TarjetaLink(
                     link = link,
                     numero = if (varios) indice + 1 else null,
                     decision = PoliticaApertura.decidir(link, resultado.nivel),
-                    onAbrir = abrir
+                    onAbrir = abrir,
+                    urlReporte = urlReporte,
+                    estadoReporte = urlReporte?.let { estadoReportes[it] },
+                    onReportar = { url -> onReportar?.invoke(url) }
                 )
             }
         } else if (resultado.senalesTexto.isNotEmpty()) {
@@ -190,7 +200,10 @@ private fun TarjetaLink(
     link: ResultadoLink,
     numero: Int?,
     decision: DecisionApertura,
-    onAbrir: (String) -> Unit
+    onAbrir: (String) -> Unit,
+    urlReporte: String? = null,
+    estadoReporte: EstadoReporte? = null,
+    onReportar: (String) -> Unit = {}
 ) {
     val estilo = estiloDe(link.nivel)
     val colorTexto = MaterialTheme.colorScheme.onSurface
@@ -258,7 +271,129 @@ private fun TarjetaLink(
                 is DecisionApertura.Bloqueada -> AvisoBloqueado(decision.motivo)
                 is DecisionApertura.Permitida -> BotonAbrirConConfirmacion(decision, onAbrir)
             }
+
+            urlReporte?.let { url ->
+                SeccionReportar(
+                    url = url,
+                    estado = estadoReporte,
+                    onReportar = onReportar,
+                    onAbrir = onAbrir
+                )
+            }
         }
+    }
+}
+
+/**
+ * Reportar un sitio de estafa.
+ * Siempre con confirmación: la persona ve qué se envía antes de enviarlo.
+ * Privacidad: solo se envía el sitio, nunca el mensaje ni el número.
+ */
+@Composable
+private fun SeccionReportar(
+    url: String,
+    estado: EstadoReporte?,
+    onReportar: (String) -> Unit,
+    onAbrir: (String) -> Unit
+) {
+    var confirmar by rememberSaveable { mutableStateOf(false) }
+    val sitio = PoliticaReporte.sitioVisible(url)
+    val colorSuave = MaterialTheme.colorScheme.onSurfaceVariant
+
+    when (estado) {
+        EstadoReporte.ENVIANDO -> Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
+            Text("Enviando reporte…", style = MaterialTheme.typography.bodyLarge, color = colorSuave)
+        }
+
+        EstadoReporte.ENVIADO -> Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "✅ Gracias. Recibimos tu reporte.",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    "Si ya escribiste tus datos o claves en ese sitio, llama a tu banco de inmediato.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                TextButton(
+                    onClick = { onAbrir(PoliticaReporte.paginaGoogle(url)) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Avisar también a Google", style = MaterialTheme.typography.labelLarge) }
+            }
+        }
+
+        else -> {
+            OutlinedButton(
+                onClick = { confirmar = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text("🚩 Reportar este sitio", style = MaterialTheme.typography.labelLarge)
+            }
+            when (estado) {
+                EstadoReporte.ERROR -> Text(
+                    "No pudimos enviar el reporte. Revisa tu internet e intenta de nuevo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorSuave
+                )
+                EstadoReporte.DEMASIADOS -> Text(
+                    "Enviaste varios reportes seguidos. Espera un minuto e intenta de nuevo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorSuave
+                )
+                else -> {}
+            }
+        }
+    }
+
+    if (confirmar) {
+        AlertDialog(
+            onDismissRequest = { confirmar = false },
+            title = { Text("¿Reportar este sitio como estafa?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = sitio,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Solo enviamos el nombre del sitio. Tu mensaje y tu número no se envían.",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmar = false
+                        onReportar(url)
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Sí, reportar") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmar = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancelar") }
+            }
+        )
     }
 }
 
@@ -427,7 +562,8 @@ private fun PantallaResultadoPeligrosoPreview() {
             resultado = resultado,
             onVolver = {},
             onRevisarOtro = {},
-            estadoEnLinea = EstadoEnLinea.LISTO
+            estadoEnLinea = EstadoEnLinea.LISTO,
+            onReportar = {}
         )
     }
 }

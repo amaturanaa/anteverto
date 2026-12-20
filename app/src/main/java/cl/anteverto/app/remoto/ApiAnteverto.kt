@@ -3,6 +3,7 @@ package cl.anteverto.app.remoto
 import androidx.annotation.Keep
 import com.google.gson.annotations.SerializedName
 import okhttp3.OkHttpClient
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
@@ -26,9 +27,19 @@ data class RespuestaAnalisisDto(
     @SerializedName("motivos") val motivos: List<String>?
 )
 
+/** Al reportar se envía solo la URL limpia del sitio sospechoso. */
+@Keep
+data class SolicitudReporteDto(
+    @SerializedName("url") val url: String
+)
+
 interface ApiAnteverto {
     @POST("api/v1/analizar")
     suspend fun analizar(@Body solicitud: SolicitudAnalisisDto): RespuestaAnalisisDto
+
+    /** Solo interesa el código (202 recibido, 429 demasiados); el cuerpo se descarta. */
+    @POST("api/v1/reportes")
+    suspend fun reportar(@Body solicitud: SolicitudReporteDto): Response<Unit>
 }
 
 object ClienteApi {
