@@ -71,3 +71,20 @@ dependencies {
     implementation(libs.retrofit.gson)
     implementation(libs.androidx.core.splashscreen)
 }
+
+
+// Seguridad: la herramienta Lint (androidLintTool) trae su propio Bouncy Castle 1.80.2,
+// con vulnerabilidades conocidas (GHSA-9pwp-9qqc-pr26 y GHSA-qp49-qgx5-5m26).
+// Solo se usa para revisar el código; no va dentro de la app.
+// Cuando AGP traiga 1.85 o superior por sí solo, este bloque se puede borrar.
+configurations.matching { it.name == "androidLintTool" }.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.bouncycastle") {
+            when (requested.name) {
+                "bcprov-jdk18on" -> useVersion("1.85.2")
+                "bcpkix-jdk18on", "bcutil-jdk18on" -> useVersion("1.85")
+            }
+            because("GHSA-9pwp-9qqc-pr26 y GHSA-qp49-qgx5-5m26")
+        }
+    }
+}
