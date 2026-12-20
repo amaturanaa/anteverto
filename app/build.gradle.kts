@@ -72,19 +72,29 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
 }
 
-
-// Seguridad: la herramienta Lint (androidLintTool) trae su propio Bouncy Castle 1.80.2,
-// con vulnerabilidades conocidas (GHSA-9pwp-9qqc-pr26 y GHSA-qp49-qgx5-5m26).
-// Solo se usa para revisar el código; no va dentro de la app.
-// Cuando AGP traiga 1.85 o superior por sí solo, este bloque se puede borrar.
-configurations.matching { it.name == "androidLintTool" }.configureEach {
+// Seguridad: las herramientas de compilación (Lint, KSP, etc.) traen versiones con
+// vulnerabilidades conocidas. Se fuerza la versión corregida en TODO el módulo.
+//  - Bouncy Castle < 1.85: GHSA-9pwp-9qqc-pr26 (crítica) y GHSA-qp49-qgx5-5m26 (alta)
+//  - Guava < 33.7.2: GHSA-xxph-c9ww-hj94 (alta)
+// Cuando AGP traiga estas versiones por sí solo, este bloque se puede borrar.
+configurations.configureEach {
     resolutionStrategy.eachDependency {
-        if (requested.group == "org.bouncycastle") {
-            when (requested.name) {
-                "bcprov-jdk18on" -> useVersion("1.85.2")
-                "bcpkix-jdk18on", "bcutil-jdk18on" -> useVersion("1.85")
+        when {
+            requested.group == "org.bouncycastle" && requested.name == "bcprov-jdk18on" -> {
+                useVersion("1.85.2")
+                because("GHSA-9pwp-9qqc-pr26 y GHSA-qp49-qgx5-5m26")
             }
-            because("GHSA-9pwp-9qqc-pr26 y GHSA-qp49-qgx5-5m26")
+            requested.group == "org.bouncycastle" &&
+                (requested.name == "bcpkix-jdk18on" || requested.name == "bcutil-jdk18on") -> {
+                useVersion("1.85")
+                because("GHSA-9pwp-9qqc-pr26 y GHSA-qp49-qgx5-5m26")
+            }
+            requested.group == "com.google.guava" && requested.name == "guava" -> {
+                // Respeta la variante: la de Android para Android, la normal para el resto
+                val variante = if (requested.version?.endsWith("-android") == true) "android" else "jre"
+                useVersion("33.7.2-$variante")
+                because("GHSA-xxph-c9ww-hj94")
+            }
         }
     }
 }
