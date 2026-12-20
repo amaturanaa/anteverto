@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -54,17 +55,18 @@ public class AnalisisService {
         aRevisar.add(url);
         expansion.ifPresent(e -> aRevisar.add(e.destino()));
 
-        boolean alguienRespondio = false;
+        // Todas en UNA sola consulta (Google acepta hasta 50 URLs por llamada):
+        // la mitad de llamadas y de cuota cuando el link es acortado.
+        List<String> urls = aRevisar.stream().map(UrlValidada::url).toList();
+        Map<String, ResultadoFuente> respuestas = fuente.consultarVarias(urls);
+
+        boolean alguienRespondio = !respuestas.isEmpty();
         boolean hayAmenaza = false;
         Set<String> motivosFuente = new LinkedHashSet<>();
-        for (UrlValidada u : aRevisar) {
-            Optional<ResultadoFuente> r = fuente.consultar(u.url());
-            if (r.isPresent()) {
-                alguienRespondio = true;
-                if (r.get().esAmenaza()) {
-                    hayAmenaza = true;
-                    motivosFuente.addAll(r.get().motivos());
-                }
+        for (ResultadoFuente r : respuestas.values()) {
+            if (r.esAmenaza()) {
+                hayAmenaza = true;
+                motivosFuente.addAll(r.motivos());
             }
         }
 

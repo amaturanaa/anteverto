@@ -1,7 +1,10 @@
 package cl.anteverto.backend.fuentes;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /** Traduce la respuesta de Google a algo que entiende una persona mayor. */
@@ -28,6 +31,38 @@ public final class InterpreteSafeBrowsing {
             motivos = List.of(motivo(""));
         }
         return new ResultadoFuente(true, motivos);
+    }
+
+    /**
+     * Reparte la respuesta de UNA consulta con varias URLs: a cada URL pedida, sus amenazas.
+     *
+     * Seguridad (fallar hacia lo seguro): si Google devuelve una amenaza cuya URL no calza
+     * exactamente con ninguna de las pedidas, se aplica a TODAS. Las URLs de una misma
+     * consulta son del mismo mensaje (ej. un bit.ly y su destino), así que es preferible
+     * marcar de más que dejar pasar una estafa.
+     */
+    public static Map<String, ResultadoFuente> interpretarVarias(RespuestaSafeBrowsing respuesta, List<String> urls) {
+        Map<String, List<RespuestaSafeBrowsing.UrlAmenaza>> porUrl = new LinkedHashMap<>();
+        for (String url : urls) {
+            porUrl.put(url, new ArrayList<>());
+        }
+        if (respuesta != null && respuesta.threats() != null) {
+            for (RespuestaSafeBrowsing.UrlAmenaza amenaza : respuesta.threats()) {
+                if (amenaza == null) {
+                    continue;
+                }
+                List<RespuestaSafeBrowsing.UrlAmenaza> destino = porUrl.get(amenaza.url());
+                if (destino != null) {
+                    destino.add(amenaza);
+                } else {
+                    porUrl.values().forEach(lista -> lista.add(amenaza));
+                }
+            }
+        }
+        Map<String, ResultadoFuente> resultados = new LinkedHashMap<>();
+        porUrl.forEach((url, amenazas) ->
+                resultados.put(url, interpretar(new RespuestaSafeBrowsing(amenazas, null))));
+        return resultados;
     }
 
     /** Lee "300s" o "3.5s". Si viene mal, no se guarda (Duration.ZERO). */

@@ -22,12 +22,19 @@ class AnalisisServiceTest {
     static class FuenteFalsa implements FuenteAmenazas {
         final boolean caida;
         final List<String> consultadas = new ArrayList<>();
+        int llamadas = 0;
 
         FuenteFalsa(boolean caida) {
             this.caida = caida;
         }
 
         @Override public String nombre() { return "Fuente de prueba"; }
+
+        /** Cuenta cuántas veces se llama a la fuente (cada llamada = una consulta a Google). */
+        @Override public Map<String, ResultadoFuente> consultarVarias(List<String> urls) {
+            llamadas++;
+            return FuenteAmenazas.super.consultarVarias(urls);
+        }
 
         @Override public Optional<ResultadoFuente> consultar(String url) {
             consultadas.add(url);
@@ -96,5 +103,14 @@ class AnalisisServiceTest {
         RespuestaAnalisis r = servicio(new FuenteFalsa(false)).analizar("https://bit.ly/desconocido");
         assertEquals(Veredicto.NO_REVISADO, r.veredicto());
         assertNull(r.destinoReal());
+    }
+
+    // Rendimiento: el link acortado y su destino van en UNA sola consulta
+    @Test
+    void unAcortadoSeRevisaConUnaSolaConsulta() {
+        var fuente = new FuenteFalsa(false);
+        servicio(fuente).analizar("https://bit.ly/x");
+        assertEquals(1, fuente.llamadas);
+        assertEquals(List.of("https://bit.ly/x", "https://malo.top/pago"), fuente.consultadas);
     }
 }
