@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -61,5 +62,39 @@ class InterpreteSafeBrowsingTest {
         for (String rara : new String[]{"abc", "-5s", "NaNs", "300", ""}) {
             assertEquals(Duration.ZERO, InterpreteSafeBrowsing.duracionCache(new RespuestaSafeBrowsing(null, rara)), rara);
         }
+    }
+
+    // ---------- Varias URLs en una sola consulta ----------
+
+    @Test
+    void cadaUrlRecibeSusPropiasAmenazas() {
+        var respuesta = new RespuestaSafeBrowsing(
+                List.of(new RespuestaSafeBrowsing.UrlAmenaza("https://malo.top/x", List.of("SOCIAL_ENGINEERING"))), "300s");
+        Map<String, ResultadoFuente> r = InterpreteSafeBrowsing.interpretarVarias(
+                respuesta, List.of("https://bit.ly/a", "https://malo.top/x"));
+
+        assertEquals(2, r.size());
+        assertFalse(r.get("https://bit.ly/a").esAmenaza());
+        assertTrue(r.get("https://malo.top/x").esAmenaza());
+    }
+
+    @Test
+    void sinAmenazasTodasLasUrlsQuedanSinAmenaza() {
+        Map<String, ResultadoFuente> r = InterpreteSafeBrowsing.interpretarVarias(
+                new RespuestaSafeBrowsing(null, "300s"), List.of("https://www.sii.cl/", "https://www.tgr.cl/"));
+        assertEquals(2, r.size());
+        assertFalse(r.get("https://www.sii.cl/").esAmenaza());
+        assertFalse(r.get("https://www.tgr.cl/").esAmenaza());
+    }
+
+    // Fallar hacia lo seguro: una amenaza que no calza con ninguna URL se aplica a todas
+    @Test
+    void unaAmenazaSinUrlConocidaMarcaATodas() {
+        var respuesta = new RespuestaSafeBrowsing(
+                List.of(new RespuestaSafeBrowsing.UrlAmenaza("https://malo.top/", List.of("MALWARE"))), "300s");
+        Map<String, ResultadoFuente> r = InterpreteSafeBrowsing.interpretarVarias(
+                respuesta, List.of("https://bit.ly/a", "https://malo.top/x"));
+        assertTrue(r.get("https://bit.ly/a").esAmenaza());
+        assertTrue(r.get("https://malo.top/x").esAmenaza());
     }
 }

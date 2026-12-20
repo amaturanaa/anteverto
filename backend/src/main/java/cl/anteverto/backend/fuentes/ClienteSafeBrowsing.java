@@ -13,10 +13,15 @@ import org.springframework.web.client.UnknownContentTypeException;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
- * Consulta Google Safe Browsing v5 (GET /v5/urls:search).
+ * Consulta Google Safe Browsing v5 (GET /v5/urls:search), varias URLs por llamada.
  *
  * Seguridad:
  *  - La clave viene de la variable de entorno SAFE_BROWSING_API_KEY (nunca en el código).
@@ -29,6 +34,9 @@ import java.util.Optional;
 public class ClienteSafeBrowsing implements FuenteAmenazas {
 
     private static final Logger log = LoggerFactory.getLogger(ClienteSafeBrowsing.class);
+
+    /** Google acepta como máximo 50 URLs por consulta. */
+    static final int MAXIMO_URLS_POR_CONSULTA = 50;
 
     private final RestClient cliente;
     private final String apiKey;
@@ -62,38 +70,62 @@ public class ClienteSafeBrowsing implements FuenteAmenazas {
         return "Google Safe Browsing";
     }
 
+    /** Una sola URL: es lo mismo que consultar varias con una lista de una. */
     @Override
     public Optional<ResultadoFuente> consultar(String url) {
-        if (apiKey.isEmpty()) {
-            return Optional.empty();
+        return Optional.ofNullable(consultarVarias(List.of(url)).get(url));
+    }
+
+    /**
+     * Varias URLs en UNA sola llamada a Google (máximo 50 por llamada).
+     * Las que ya están en la caché no se vuelven a consultar.
+     */
+    @Override
+    public Map<String, ResultadoFuente> consultarVarias(List<String> urls) {
+        Map<String, ResultadoFuente> resultados = new LinkedHashMap<>();
+        if (apiKey.isEmpty() || urls == null || urls.isEmpty()) {
+            return resultados;
         }
-        Optional<ResultadoFuente> guardado = cache.obtener(url);
-        if (guardado.isPresent()) {
-            return guardado;
+
+        List<String> pendientes = new ArrayList<>();
+        for (String url : urls.stream().distinct().limit(MAXIMO_URLS_POR_CONSULTA).toList()) {
+            cache.obtener(url).ifPresentOrElse(r -> resultados.put(url, r), () -> pendientes.add(url));
         }
+        if (pendientes.isEmpty()) {
+            return resultados;
+        }
+
+        // Cada URL va como variable de la plantilla: así se codifica completa y segura
+        StringBuilder plantilla = new StringBuilder("/v5/urls:search?alt=json");
+        Map<String, String> variables = new HashMap<>();
+        for (int i = 0; i < pendientes.size(); i++) {
+            plantilla.append("&urls={u").append(i).append('}');
+            variables.put("u" + i, pendientes.get(i));
+        }
+
         try {
             RespuestaSafeBrowsing respuesta = cliente.get()
-                    .uri("/v5/urls:search?urls={url}&alt=json", url)
+                    .uri(plantilla.toString(), variables)
                     .header("X-Goog-Api-Key", apiKey)
                     .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
                     .body(RespuestaSafeBrowsing.class);
 
-            ResultadoFuente resultado = InterpreteSafeBrowsing.interpretar(respuesta);
-            cache.guardar(url, resultado, InterpreteSafeBrowsing.duracionCache(respuesta));
-            return Optional.of(resultado);
+            Duration duracion = InterpreteSafeBrowsing.duracionCache(respuesta);
+            InterpreteSafeBrowsing.interpretarVarias(respuesta, pendientes).forEach((url, resultado) -> {
+                cache.guardar(url, resultado, duracion);
+                resultados.put(url, resultado);
+            });
 
         } catch (UnknownContentTypeException e) {
             // Solo el formato y el código: no expone la URL ni la clave
             log.warn("Safe Browsing respondió un formato inesperado: {} (HTTP {})",
                     e.getContentType(), e.getStatusCode().value());
-            return Optional.empty();
         } catch (RestClientResponseException e) {
             log.warn("Safe Browsing respondió con error HTTP {}", e.getStatusCode().value());
-            return Optional.empty();
         } catch (RuntimeException e) {
             log.warn("Safe Browsing no disponible: {}", e.getClass().getSimpleName());
-            return Optional.empty();
         }
+        return resultados;
     }
 }
