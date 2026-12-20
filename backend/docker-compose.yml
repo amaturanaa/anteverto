@@ -1,0 +1,27 @@
+# Base de datos de Anteverto para desarrollo.
+# Levantar:  docker compose up -d     Apagar:  docker compose down
+name: anteverto
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: anteverto-postgres
+    environment:
+      POSTGRES_DB: anteverto
+      POSTGRES_USER: anteverto
+      # La contraseña viene de backend/.env (que NO se sube a Git)
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en backend/.env}
+    ports:
+      # Seguridad: solo accesible desde este PC, no desde la red
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - datos-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anteverto -d anteverto"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  datos-postgres:
