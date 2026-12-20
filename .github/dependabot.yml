@@ -1,5 +1,6 @@
 version: 2
 updates:
+  # App Android
   - package-ecosystem: "gradle"
     directory: "/"
     schedule:
@@ -7,7 +8,18 @@ updates:
       day: "monday"
     commit-message:
       prefix: "chore"
+    # Kotlin y su plugin de Compose tienen que ir en la MISMA versión que usa AGP:
+    # se actualizan a mano, a propósito.
+    ignore:
+      - dependency-name: "org.jetbrains.kotlin*"
+    # Las versiones menores y correcciones llegan juntas en UN solo PR por semana.
+    # Las versiones mayores (cambios grandes) siguen llegando una por una.
+    groups:
+      app:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
+  # Backend Spring Boot
   - package-ecosystem: "maven"
     directory: "/backend"
     schedule:
@@ -15,7 +27,12 @@ updates:
       day: "monday"
     commit-message:
       prefix: "chore"
+    groups:
+      backend:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
+  # Herramientas de GitHub Actions: todo junto (no tocan la app ni el backend)
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -23,3 +40,6 @@ updates:
       day: "monday"
     commit-message:
       prefix: "chore"
+    groups:
+      github-actions:
+        patterns: ["*"]
