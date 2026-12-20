@@ -1,0 +1,61 @@
+name: CodeQL
+
+# Análisis de seguridad del código (OWASP: encontrar vulnerabilidades antes del merge).
+# Se usa este archivo en vez de la configuración automática de GitHub porque
+# la automática no revisaba los PR de Dependabot y los dejaba trancados.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "27 4 * * 1"   # cada lunes: revisa de nuevo con las reglas más recientes
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      security-events: write   # solo para subir los resultados a la pestaña de seguridad
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: java-kotlin   # app Android + backend Spring Boot
+            build-mode: manual
+          - language: actions       # los propios archivos de GitHub Actions
+            build-mode: none
+    steps:
+      - uses: actions/checkout@v7
+
+      - if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - if: matrix.language == 'java-kotlin'
+        uses: gradle/actions/setup-gradle@v6
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      # CodeQL "mira" la compilación para entender el código Kotlin y Java
+      - if: matrix.language == 'java-kotlin'
+        name: Compilar app y backend
+        run: |
+          chmod +x gradlew backend/mvnw
+          ./gradlew --no-daemon --no-build-cache --no-configuration-cache assembleDebug
+          (cd backend && ./mvnw -B -ntp -DskipTests compile)
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
