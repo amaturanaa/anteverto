@@ -10,7 +10,9 @@ import cl.anteverto.app.analisis.ResultadoMensaje
 import cl.anteverto.app.datos.RepositorioHistorial
 import cl.anteverto.app.remoto.CombinadorResultados
 import cl.anteverto.app.remoto.EstadoEnLinea
+import cl.anteverto.app.remoto.EstadoReporte
 import cl.anteverto.app.remoto.PreparadorUrls
+import cl.anteverto.app.remoto.ReportadorRemoto
 import cl.anteverto.app.remoto.VeredictoRemoto
 import cl.anteverto.app.remoto.VerificadorRemoto
 import kotlinx.coroutines.Job
@@ -26,10 +28,12 @@ import kotlinx.coroutines.launch
  *
  * Flujo: primero se muestra al instante la revisión del celular, y después
  * (si hay internet) se mejora con la revisión en línea del servidor.
+ * Si la persona quiere, puede reportar los sitios de estafa.
  */
 class RevisarViewModel(
     private val historial: RepositorioHistorial? = null,
-    private val verificador: VerificadorRemoto? = null
+    private val verificador: VerificadorRemoto? = null,
+    private val reportador: ReportadorRemoto? = null
 ) : ViewModel() {
 
     companion object {
@@ -51,6 +55,13 @@ class RevisarViewModel(
         private set
 
     var estadoEnLinea by mutableStateOf(EstadoEnLinea.NO_APLICA)
+        private set
+
+    /**
+     * Cómo va el reporte de cada URL. Se mantiene mientras la app está abierta,
+     * así no se reporta dos veces el mismo sitio.
+     */
+    var reportes by mutableStateOf<Map<String, EstadoReporte>>(emptyMap())
         private set
 
     /** Cambia cada vez que se revisa o se edita, para descartar respuestas viejas del servidor. */
@@ -118,6 +129,22 @@ class RevisarViewModel(
                 EstadoEnLinea.NO_DISPONIBLE
             }
             guardarEnHistorial(final)
+        }
+    }
+
+    /**
+     * Envía el reporte. Solo se llama después de que la persona confirma.
+     * Si ya se envió (o se está enviando), no se repite.
+     */
+    fun reportar(url: String) {
+        val r = reportador ?: return
+        val actual = reportes[url]
+        if (actual == EstadoReporte.ENVIANDO || actual == EstadoReporte.ENVIADO) return
+
+        reportes = reportes + (url to EstadoReporte.ENVIANDO)
+        viewModelScope.launch {
+            val estado = r.reportar(url)
+            reportes = reportes + (url to estado)
         }
     }
 
