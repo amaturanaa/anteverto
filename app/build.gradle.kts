@@ -1,8 +1,19 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+// Seguridad: los datos de la firma se leen de keystore.properties (raíz del proyecto).
+// Ese archivo y el .jks NUNCA se suben a Git (están en el .gitignore).
+// Si el archivo no existe (por ejemplo en GitHub Actions), el release se compila sin firmar.
+val propiedadesFirma = Properties().apply {
+    val archivo = rootProject.file("keystore.properties")
+    if (archivo.exists()) archivo.inputStream().use { load(it) }
+}
+val hayFirma = propiedadesFirma.getProperty("storeFile") != null
 
 android {
     namespace = "cl.anteverto.app"
@@ -22,17 +33,32 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hayFirma) {
+            create("release") {
+                storeFile = file(propiedadesFirma.getProperty("storeFile"))
+                storePassword = propiedadesFirma.getProperty("storePassword")
+                keyAlias = propiedadesFirma.getProperty("keyAlias")
+                keyPassword = propiedadesFirma.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Mide qué parte del código recorren las pruebas unitarias (JaCoCo)
             enableUnitTestCoverage = true
-            // El backend en tu PC: el emulador ve "localhost" del PC como 10.0.2.2
+            // El backend en tu PC, a través de "adb reverse tcp:8080 tcp:8080"
             buildConfigField("String", "URL_BACKEND", "\"http://127.0.0.1:8080/\"")
         }
         release {
+            // R8: reduce y optimiza el código de las librerías en la versión final
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+            }
+            if (hayFirma) {
+                signingConfig = signingConfigs.getByName("release")
             }
             // Versión final: SOLO https (se cambia cuando el servidor esté publicado)
             buildConfigField("String", "URL_BACKEND", "\"https://api.anteverto.cl/\"")
