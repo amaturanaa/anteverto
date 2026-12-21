@@ -72,29 +72,46 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
 }
 
-// Seguridad: las herramientas de compilación (Lint, KSP, etc.) traen versiones con
-// vulnerabilidades conocidas. Se fuerza la versión corregida en TODO el módulo.
-//  - Bouncy Castle < 1.85: GHSA-9pwp-9qqc-pr26 (crítica) y GHSA-qp49-qgx5-5m26 (alta)
-//  - Guava < 33.7.2: GHSA-xxph-c9ww-hj94 (alta)
-// Cuando AGP traiga estas versiones por sí solo, este bloque se puede borrar.
+// Seguridad: las herramientas de compilación (Lint, KSP, AGP) traen librerías con
+// vulnerabilidades conocidas (ver Security → Dependabot alerts). Se sube cada una a su
+// primera versión corregida. NUNCA se baja una versión: si algo ya pide una más nueva, se respeta.
+// No van dentro de la app. Cuando AGP traiga estas versiones por sí solo, se puede borrar.
+val versionesCorregidas = mapOf(
+    "org.bouncycastle:bcprov-jdk18on" to "1.85.2",       // GHSA-9pwp-9qqc-pr26, GHSA-qp49-qgx5-5m26
+    "org.bouncycastle:bcpkix-jdk18on" to "1.85",
+    "org.bouncycastle:bcutil-jdk18on" to "1.85",
+    "org.bitbucket.b_c:jose4j" to "0.9.6",               // GHSA-3677-xxcr-wjqv
+    "org.jdom:jdom2" to "2.0.6.1",                       // GHSA-2363-cqg2-863c (XXE)
+    "org.apache.commons:commons-lang3" to "3.18.0",      // GHSA-j288-q9x7-2f5v
+    "org.apache.httpcomponents:httpclient" to "4.5.14",  // XSS en HttpClient < 4.5.13
+)
+
+/** true si la versión [actual] es menor que [minima] (ej. 1.80.2 < 1.85.2). */
+fun esMenor(actual: String?, minima: String): Boolean {
+    if (actual.isNullOrBlank()) return false
+    val a = actual.split('.', '-').map { it.toIntOrNull() ?: 0 }
+    val b = minima.split('.', '-').map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val x = a.getOrElse(i) { 0 }
+        val y = b.getOrElse(i) { 0 }
+        if (x != y) return x < y
+    }
+    return false
+}
+
 configurations.configureEach {
     resolutionStrategy.eachDependency {
-        when {
-            requested.group == "org.bouncycastle" && requested.name == "bcprov-jdk18on" -> {
-                useVersion("1.85.2")
-                because("GHSA-9pwp-9qqc-pr26 y GHSA-qp49-qgx5-5m26")
-            }
-            requested.group == "org.bouncycastle" &&
-                (requested.name == "bcpkix-jdk18on" || requested.name == "bcutil-jdk18on") -> {
-                useVersion("1.85")
-                because("GHSA-9pwp-9qqc-pr26 y GHSA-qp49-qgx5-5m26")
-            }
-            requested.group == "com.google.guava" && requested.name == "guava" -> {
-                // Respeta la variante: la de Android para Android, la normal para el resto
-                val variante = if (requested.version?.endsWith("-android") == true) "android" else "jre"
-                useVersion("33.7.2-$variante")
-                because("GHSA-xxph-c9ww-hj94")
-            }
+        val pedida = requested.version
+        val segura = versionesCorregidas["${requested.group}:${requested.name}"]
+        if (segura != null && esMenor(pedida, segura)) {
+            useVersion(segura)
+            because("Versión con vulnerabilidad conocida; se usa la primera corregida")
+        }
+        // Guava: GHSA-xxph-c9ww-hj94. Respeta la variante (-android o -jre).
+        if (requested.group == "com.google.guava" && requested.name == "guava" && esMenor(pedida, "33.7.2")) {
+            val variante = if (pedida?.endsWith("-android") == true) "android" else "jre"
+            useVersion("33.7.2-$variante")
+            because("GHSA-xxph-c9ww-hj94")
         }
     }
 }
