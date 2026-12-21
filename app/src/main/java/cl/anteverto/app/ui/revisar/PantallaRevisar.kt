@@ -20,12 +20,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cl.anteverto.app.ui.theme.AntevertoTheme
+import kotlinx.coroutines.launch
 
 /**
  * Pantalla donde la persona pega el mensaje o link que recibió y lo revisa.
@@ -36,7 +38,9 @@ fun PantallaRevisar(
     modifier: Modifier = Modifier,
     onVerHistorial: () -> Unit = {}
 ) {
-    val portapapeles = LocalClipboardManager.current
+    // Privacidad: el portapapeles se lee SOLO cuando la persona presiona "Pegar"
+    val portapapeles = LocalClipboard.current
+    val alcance = rememberCoroutineScope()
     val botonRedondeado = RoundedCornerShape(16.dp)
 
     Column(
@@ -78,7 +82,14 @@ fun PantallaRevisar(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedButton(
-                onClick = { viewModel.pegar(portapapeles.getText()?.text) },
+                onClick = {
+                    alcance.launch {
+                        val texto = portapapeles.getClipEntry()?.clipData
+                            ?.takeIf { it.itemCount > 0 }
+                            ?.getItemAt(0)?.text?.toString()
+                        viewModel.pegar(texto)
+                    }
+                },
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 56.dp),
