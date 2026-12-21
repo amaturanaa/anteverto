@@ -37,6 +37,8 @@ class DetectorImitacionesTest {
         assertNull(detectar("https://www.dreamstime.com"))   // contiene "dreams", pero no como palabra
         assertNull(detectar("https://www.biobiochile.cl/noticias"))
         assertNull(detectar("https://www.duoc.cl"))
+        assertNull(detectar("https://www.cnnchile.com"))     // termina en "chile" igual que cmfchile.cl
+        assertNull(detectar("https://www.claro.cl"))         // Claro & Cía., abogados (no es la telefónica)
     }
 
     // ---------- Imitaciones reales ----------
@@ -106,6 +108,14 @@ class DetectorImitacionesTest {
         assertEquals("Banco Santander", resultado.marca.nombre)
         assertEquals(TipoImitacion.DOMINIO_PARECIDO, resultado.tipo)
         assertEquals(TipoImitacion.DOMINIO_PARECIDO, detectar("https://chilexpres.cl")!!.tipo)
+    }
+
+    @Test
+    fun detectaCopiasDeMarcasQueTerminanEnChile() {
+        // Una letra distinta antes de "chile": sigue siendo una copia
+        assertEquals("pdichile.cl", detectar("https://pdlchile.cl")!!.marca.dominio)
+        assertEquals("cmfchile.cl", detectar("https://cmfchlle.cl")!!.marca.dominio)
+        assertEquals("bancochile.cl", detectar("https://bancochle.cl")!!.marca.dominio)
     }
 
     @Test

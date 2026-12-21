@@ -57,6 +57,15 @@ object DetectorImitaciones {
      */
     private val palabrasQueSoloCuentanCompletas = setOf("dreams", "correos")
 
+    /**
+     * Sitios reales que NO son de la marca, pero tienen un nombre parecido.
+     * No son oficiales (no se abren solos), solo no se marcan como imitación.
+     * Antes de agregar uno, verificar el titular del dominio en nic.cl.
+     */
+    private val dominiosQueNoImitan = setOf(
+        "claro.cl"   // Claro & Cía., estudio de abogados (no es Claro, la telefónica: clarochile.cl)
+    )
+
     /** Largo mínimo de un nombre para compararlo letra a letra (evita que "intel" parezca "entel"). */
     private const val LARGO_MINIMO_PARECIDO = 6
 
@@ -76,6 +85,7 @@ object DetectorImitaciones {
     fun detectar(url: UrlAnalizada): Imitacion? {
         // Si es un sitio oficial (o un subdominio de uno, ej. personas.bancoestado.cl), no hay imitación.
         if (!url.esIp && ListaBlanca.esOficial(url.dominioRegistrable)) return null
+        if (!url.esIp && url.dominioRegistrable.lowercase() in dominiosQueNoImitan) return null
 
         val hostTexto = if (url.esIp) "" else hostLegible(url.host)
         val hostNormalizado = normalizar(hostTexto)
@@ -132,13 +142,9 @@ object DetectorImitaciones {
                 }
 
                 // 5) Casi igual, letra por letra: santanter.cl
-                if (nombreOficial.length >= LARGO_MINIMO_PARECIDO) {
-                    val maximo = if (nombreOficial.length >= 8) 2 else 1
-                    val distancia = distanciaLevenshtein(nombreNormalizado, nombreOficial)
-                    if (distancia in 1..maximo) {
-                        encontradas += Imitacion(oficial, TipoImitacion.DOMINIO_PARECIDO)
-                        continue
-                    }
+                if (esParecido(nombreNormalizado, nombreOficial)) {
+                    encontradas += Imitacion(oficial, TipoImitacion.DOMINIO_PARECIDO)
+                    continue
                 }
             }
 
@@ -152,6 +158,26 @@ object DetectorImitaciones {
         // Si hay varias, devolvemos la más grave (el orden del enum es de más a menos grave)
         return encontradas.minByOrNull { it.tipo.ordinal }
     }
+
+    /**
+     * Decide si [nombre] es una copia "casi igual" de [nombreOficial].
+     *
+     * Si los dos terminan en "chile" (cmfchile, pdichile...), se compara solo lo de antes,
+     * porque "chile" los hace parecer más iguales de lo que son: "cnnchile" (CNN Chile)
+     * no es una copia de "cmfchile" (CMF). En ese caso se permite una sola letra distinta.
+     */
+    private fun esParecido(nombre: String, nombreOficial: String): Boolean {
+        if (nombre.endsWith(SUFIJO_CHILE) && nombreOficial.endsWith(SUFIJO_CHILE)) {
+            val base = nombre.removeSuffix(SUFIJO_CHILE)
+            val baseOficial = nombreOficial.removeSuffix(SUFIJO_CHILE)
+            return baseOficial.length >= 3 && distanciaLevenshtein(base, baseOficial) == 1
+        }
+        if (nombreOficial.length < LARGO_MINIMO_PARECIDO) return false
+        val maximo = if (nombreOficial.length >= 8) 2 else 1
+        return distanciaLevenshtein(nombre, nombreOficial) in 1..maximo
+    }
+
+    private const val SUFIJO_CHILE = "chile"
 
     /**
      * Nombres de marcas que también son palabras comunes en español
