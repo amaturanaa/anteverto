@@ -2,7 +2,7 @@
 # Probar en el PC:  docker build -t anteverto-backend backend
 
 # ---------- Etapa 1: compilar ----------
-FROM eclipse-temurin:21-jdk-noble AS compilacion
+FROM eclipse-temurin:24-jdk-noble AS compilacion
 WORKDIR /fuente
 
 # Primero solo lo necesario para bajar las dependencias (así Docker las guarda en caché)
@@ -16,7 +16,7 @@ RUN ./mvnw -B -ntp -DskipTests package && cp target/*.jar app.jar
 
 # ---------- Etapa 2: ejecutar ----------
 # Seguridad: solo el JRE (sin compilador ni Maven) y sin el código fuente
-FROM eclipse-temurin:21-jre-noble
+FROM eclipse-temurin:24-jre-noble
 
 # Seguridad: el servidor NO corre como administrador (root)
 RUN useradd --system --uid 10001 --no-create-home anteverto
