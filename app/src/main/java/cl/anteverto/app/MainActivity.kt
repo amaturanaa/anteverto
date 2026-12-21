@@ -1,5 +1,6 @@
 package cl.anteverto.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +57,10 @@ class MainActivity : ComponentActivity() {
         // Tiene que ir ANTES de super.onCreate: muestra la pantalla de carga con el logo
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Solo la primera vez: al girar el celular no se vuelve a revisar lo mismo
+        if (savedInstanceState == null) {
+            recibirCompartido(intent)
+        }
         enableEdgeToEdge()
         setContent {
             AntevertoTheme {
@@ -65,11 +71,31 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Si Anteverto ya estaba abierta y la persona comparte otro mensaje. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recibirCompartido(intent)
+    }
+
+    /**
+     * Lo que llega al compartir desde otra app.
+     * Seguridad: solo se acepta la acción "compartir" con texto; cualquier otra cosa se ignora.
+     * Privacidad: el texto no se escribe en el Logcat.
+     */
+    private fun recibirCompartido(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        if (intent.type?.startsWith("text/") != true) return
+        val texto = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        revisarViewModel.recibirCompartido(texto)
+    }
 }
 
 /**
  * Controla qué pantalla se muestra:
  * Inicio → Revisar → Resultado, y Revisar → Historial.
+ * Al compartir desde otra app se va directo al Resultado.
  */
 @Composable
 fun AppAnteverto(
@@ -79,6 +105,14 @@ fun AppAnteverto(
     var mostrarInicio by rememberSaveable { mutableStateOf(true) }
     var mostrarHistorial by rememberSaveable { mutableStateOf(false) }
     val resultado = revisarViewModel.resultado
+
+    // Si llegó algo compartido, se va directo a revisar (sin la pantalla de inicio)
+    LaunchedEffect(revisarViewModel.compartidos) {
+        if (revisarViewModel.compartidos > 0) {
+            mostrarInicio = false
+            mostrarHistorial = false
+        }
+    }
 
     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
         val modificador = Modifier.padding(innerPadding)

@@ -1,6 +1,7 @@
 package cl.anteverto.app.ui.revisar
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -58,6 +59,13 @@ class RevisarViewModel(
         private set
 
     /**
+     * Cuántas veces llegó algo compartido desde otra app.
+     * La pantalla lo usa para saltarse el inicio e ir directo al resultado.
+     */
+    var compartidos by mutableIntStateOf(0)
+        private set
+
+    /**
      * Cómo va el reporte de cada URL. Se mantiene mientras la app está abierta,
      * así no se reporta dos veces el mismo sitio.
      */
@@ -86,6 +94,22 @@ class RevisarViewModel(
             return
         }
         cambiarTexto(textoCopiado)
+    }
+
+    /**
+     * Texto que llegó al compartir desde otra app (WhatsApp, SMS, correo, navegador).
+     * Seguridad: se trata igual que lo pegado, como texto NO confiable
+     * (mismo límite de caracteres y mismo análisis). Nunca se abre nada solo.
+     */
+    fun recibirCompartido(textoCompartido: String?) {
+        compartidos++
+        if (textoCompartido.isNullOrBlank()) {
+            limpiar()
+            aviso = "No llegó ningún texto. Copia el mensaje y usa el botón \"Pegar\"."
+            return
+        }
+        cambiarTexto(textoCompartido)
+        revisar()
     }
 
     fun revisar() {

@@ -97,4 +97,39 @@ class RevisarViewModelTest {
         assertNull(vm.resultado)
         assertEquals("https://bit.ly/abc", vm.texto)
     }
+
+    // ---------- Compartir desde otra app ----------
+
+    @Test
+    fun alCompartirUnSmsSeRevisaSolo() {
+        val vm = RevisarViewModel()
+        vm.recibirCompartido("Tiene una multa pendiente por TAG. Pague en pasastesintag-cl.xyz/pago")
+        assertEquals(NivelRiesgo.PELIGROSO, vm.resultado!!.nivel)
+        assertEquals(1, vm.compartidos)
+    }
+
+    @Test
+    fun alCompartirAlgoVacioMuestraUnAvisoYNoRevisa() {
+        val vm = RevisarViewModel()
+        vm.recibirCompartido("   ")
+        assertNull(vm.resultado)
+        assertNotNull(vm.aviso)
+        assertEquals(1, vm.compartidos)
+    }
+
+    @Test
+    fun loCompartidoRespetaElLimiteDeCaracteres() {
+        val vm = RevisarViewModel()
+        vm.recibirCompartido("a".repeat(RevisarViewModel.LIMITE_CARACTERES + 500))
+        assertEquals(RevisarViewModel.LIMITE_CARACTERES, vm.texto.length)
+    }
+
+    @Test
+    fun compartirOtroMensajeReemplazaElAnterior() {
+        val vm = RevisarViewModel()
+        vm.recibirCompartido("Revisa tu Aporte Familiar en https://www.aportefamiliar.cl")
+        vm.recibirCompartido("Tiene una multa pendiente por TAG. Pague en pasastesintag-cl.xyz/pago")
+        assertEquals(NivelRiesgo.PELIGROSO, vm.resultado!!.nivel)
+        assertEquals(2, vm.compartidos)
+    }
 }
