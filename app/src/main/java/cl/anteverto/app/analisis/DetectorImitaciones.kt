@@ -122,7 +122,16 @@ object DetectorImitaciones {
                     continue
                 }
 
-                // 4) Casi igual, letra por letra: santanter.cl
+                // 4) Nombre de la marca pegado a "cl" o "chile": tgrcl.cc, siichile.com, cltgr.top
+                //    Las siglas cortas (tgr, sii, bci) no se encuentran en el paso 3 porque
+                //    solo cuentan como parte completa; pegadas a "cl" son una imitación clara.
+                val marcas = (oficial.palabrasClave + nombreOficial).distinct()
+                if (marcas.any { m -> nombreNormalizado in setOf(m + "cl", m + "chile", "cl" + m) }) {
+                    encontradas += Imitacion(oficial, TipoImitacion.MARCA_EN_DOMINIO)
+                    continue
+                }
+
+                // 5) Casi igual, letra por letra: santanter.cl
                 if (nombreOficial.length >= LARGO_MINIMO_PARECIDO) {
                     val maximo = if (nombreOficial.length >= 8) 2 else 1
                     val distancia = distanciaLevenshtein(nombreNormalizado, nombreOficial)
@@ -133,7 +142,7 @@ object DetectorImitaciones {
                 }
             }
 
-            // 5) La marca aparece solo en la ruta del link
+            // 6) La marca aparece solo en la ruta del link
             val ruta = url.ruta.lowercase()
             if (oficial.palabrasClave.any { it.length >= LARGO_MINIMO_PARECIDO && ruta.contains(it) }) {
                 encontradas += Imitacion(oficial, TipoImitacion.MARCA_EN_RUTA)
