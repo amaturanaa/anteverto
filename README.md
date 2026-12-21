@@ -27,6 +27,7 @@ https://github.com/user-attachments/assets/67a40f08-2510-4c51-8de8-9dd97ad4ca36
 - **No deja abrir lo peligroso.** Los links peligrosos se bloquean; los sospechosos piden doble confirmación.
 - **Permite reportar el sitio** a Anteverto y a Google con un toque.
 - **Recibe mensajes desde "Compartir"** de WhatsApp, SMS, correo o el navegador.
+- **Puede ser el navegador predeterminado:** cada link que se toca pasa primero por Anteverto. Los sitios oficiales se abren al tiro en Chrome; el resto muestra el resultado antes.
 - **Guarda un historial** de lo revisado, solo en el celular.
 
 ## Cómo funciona
@@ -58,8 +59,8 @@ La app trabaja con datos delicados (los mensajes de las personas), así que la s
 **Backend (OWASP Top 10 / API Security)**
 - Validación estricta de toda URL (solo `http`/`https`, sin usuario ni contraseña, largo máximo).
 - **Protección contra SSRF**: al expandir links acortados, el servidor solo se conecta a acortadores conocidos y nunca visita el destino.
-- Límite de consultas por IP y global (`429 Too Many Requests`), cuerpo máximo de 4 KB.
-- Cabeceras de seguridad: `Content-Security-Policy`, `X-Frame-Options`, `Referrer-Policy`, `X-Content-Type-Options`, `Cache-Control: no-store`.
+- Límite de consultas por IP y global (`429 Too Many Requests`), cuerpo máximo de 4 KB. Detrás del proxy de Render se usa la IP que agrega Cloudflare al final de `X-Forwarded-For`, así que inventar el encabezado no sirve para saltarse el límite (probado en producción).
+- Cabeceras de seguridad: `Content-Security-Policy`, `X-Frame-Options`, `Referrer-Policy`, `X-Content-Type-Options`, `Strict-Transport-Security`, `Cache-Control: no-store`.
 - Errores sin detalles internos. Consultas SQL con parámetros.
 - Claves solo en variables de entorno o `.env` (nunca en el código).
 
@@ -80,7 +81,8 @@ La app trabaja con datos delicados (los mensajes de las personas), así que la s
 |---|---|
 | App | Kotlin · Jetpack Compose · Material 3 · Room · Retrofit · MVVM |
 | Backend | Java 21 · Spring Boot 4 · Spring Data JPA · Flyway |
-| Base de datos | PostgreSQL 17 (Docker) |
+| Base de datos | PostgreSQL (Docker en desarrollo, Neon en producción) |
+| Servidor | Render (Docker, detrás de Cloudflare) |
 | Servicios | Google Safe Browsing API v5 |
 | Pruebas | JUnit · Mockito · Testcontainers |
 | CI/CD | GitHub Actions · CodeQL · Dependabot · Dependency Review |
@@ -175,8 +177,8 @@ cd backend && ./mvnw test            # backend (necesita Docker abierto)
 - ✅ Versión release firmada y optimizada con R8 (la llave nunca está en el repo)
 - ✅ [Política de privacidad](PRIVACIDAD.md)
 - ✅ [Sitio web de prevención de estafas](https://amaturanaa.github.io/anteverto/)
+- ✅ Servidor publicado en Internet (Render + Neon), con el límite de consultas probado contra IPs falsificadas
 - 🔜 Pruebas con personas mayores
-- 🔜 Servidor publicado en Internet
 
 ## Autor
 

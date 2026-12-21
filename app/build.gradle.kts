@@ -60,8 +60,8 @@ android {
             if (hayFirma) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            // Versión final: SOLO https (se cambia cuando el servidor esté publicado)
-            buildConfigField("String", "URL_BACKEND", "\"https://api.anteverto.cl/\"")
+            // Versión final: el servidor publicado en Render, SOLO por https
+            buildConfigField("String", "URL_BACKEND", "\"https://anteverto-api.onrender.com/\"")
         }
     }
     compileOptions {
