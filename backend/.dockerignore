@@ -1,0 +1,7 @@
+# Seguridad: nada de esto entra a la imagen de Docker
+.env
+*.env
+target/
+.idea/
+*.iml
+docker-compose.yml

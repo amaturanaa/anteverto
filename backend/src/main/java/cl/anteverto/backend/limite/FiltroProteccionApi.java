@@ -21,8 +21,8 @@ import java.time.Duration;
  *  2. Cuerpo máximo de 4 KB (y con tamaño declarado).
  *  3. Límite de consultas por IP y límite total del servidor.
  *
- * Nota: se usa la IP que ve el servidor (getRemoteAddr). NO se confía en X-Forwarded-For,
- * porque cualquiera puede inventarlo. Al publicar detrás de un proxy, se configura aparte.
+ * La IP de cada persona la decide {@link IpCliente}: en el PC es la de la conexión, y en
+ * Render es la que agrega su proxy (sin confiar en lo que invente el cliente).
  */
 @Component
 public class FiltroProteccionApi extends OncePerRequestFilter {
@@ -33,18 +33,27 @@ public class FiltroProteccionApi extends OncePerRequestFilter {
 
     private final LimitadorPeticiones porIp;
     private final LimitadorPeticiones global;
+    private final IpCliente ipCliente;
 
     @Autowired
     public FiltroProteccionApi(
             @Value("${anteverto.limite.por-ip-por-minuto:30}") int porIpPorMinuto,
-            @Value("${anteverto.limite.global-por-minuto:600}") int globalPorMinuto) {
+            @Value("${anteverto.limite.global-por-minuto:600}") int globalPorMinuto,
+            IpCliente ipCliente) {
         this(new LimitadorPeticiones(porIpPorMinuto, Duration.ofMinutes(1), 10_000, Clock.systemUTC()),
-                new LimitadorPeticiones(globalPorMinuto, Duration.ofMinutes(1), 1, Clock.systemUTC()));
+                new LimitadorPeticiones(globalPorMinuto, Duration.ofMinutes(1), 1, Clock.systemUTC()),
+                ipCliente);
     }
 
-    FiltroProteccionApi(LimitadorPeticiones porIp, LimitadorPeticiones global) {
+    FiltroProteccionApi(LimitadorPeticiones porIp, LimitadorPeticiones global, IpCliente ipCliente) {
         this.porIp = porIp;
         this.global = global;
+        this.ipCliente = ipCliente;
+    }
+
+    /** Para las pruebas: sin proxy, la IP es la de la conexión. */
+    FiltroProteccionApi(LimitadorPeticiones porIp, LimitadorPeticiones global) {
+        this(porIp, global, new IpCliente(false));
     }
 
     /** Solo protege la API; el resto (ej. errores de Spring) pasa directo. */
@@ -71,7 +80,7 @@ public class FiltroProteccionApi extends OncePerRequestFilter {
             }
         }
 
-        if (!porIp.permitir(request.getRemoteAddr()) || !global.permitir("servidor")) {
+        if (!porIp.permitir(ipCliente.de(request)) || !global.permitir("servidor")) {
             // Solo se registra que pasó, nunca la IP ni la URL
             log.warn("Consulta rechazada por exceso de solicitudes");
             response.setHeader("Retry-After", "60");
@@ -90,7 +99,7 @@ public class FiltroProteccionApi extends OncePerRequestFilter {
      *  - CSP "default-src 'none'": si alguien abre la API en un navegador, no se ejecuta nada.
      *  - frame-ancestors / X-Frame-Options: nadie puede meter la API dentro de otra página.
      *  - no-referrer: no se filtra la dirección de origen a otros sitios.
-     * HSTS se agrega cuando el servidor se publique con HTTPS.
+     *  - HSTS: el navegador solo vuelve a conectarse por HTTPS (en http:// lo ignora).
      */
     static void agregarEncabezadosDeSeguridad(HttpServletResponse response) {
         response.setHeader("X-Content-Type-Options", "nosniff");
@@ -98,6 +107,7 @@ public class FiltroProteccionApi extends OncePerRequestFilter {
         response.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
         response.setHeader("X-Frame-Options", "DENY");
         response.setHeader("Referrer-Policy", "no-referrer");
+        response.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     }
 
     private void responder(HttpServletResponse response, int codigo, String mensaje) throws IOException {

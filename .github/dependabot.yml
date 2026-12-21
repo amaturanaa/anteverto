@@ -33,6 +33,15 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
+  # Imagen de Docker del backend (Java de Eclipse Temurin)
+  - package-ecosystem: "docker"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore"
+
   # Herramientas de GitHub Actions: todo junto (no tocan la app ni el backend)
   - package-ecosystem: "github-actions"
     directory: "/"
