@@ -56,6 +56,7 @@ La app también puede abrir el formulario de Google para reportar sitios de *phi
 
 - **Google Safe Browsing**, como se explica en el punto 2.
 - **Servicios acortadores de links**, solo para saber a dónde lleva un link acortado.
+- **Proveedores donde funciona el servidor:** Render (el servidor, protegido por Cloudflare) y Neon (la base de datos de reportes), ambos en Estados Unidos. Por ellos pasan los links que se revisan y la dirección IP de la conexión, y los tratan según sus propias políticas de privacidad. Anteverto no guarda esos datos (ver punto 2).
 
 Nada más. Los datos no se venden ni se entregan a terceros con fines de publicidad.
 
