@@ -1,5 +1,6 @@
 package cl.anteverto.backend.reportes;
 
+import cl.anteverto.backend.limite.IpCliente;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -14,9 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ReporteController {
 
     private final ReporteService servicio;
+    private final IpCliente ipCliente;
 
-    public ReporteController(ReporteService servicio) {
+    public ReporteController(ReporteService servicio, IpCliente ipCliente) {
         this.servicio = servicio;
+        this.ipCliente = ipCliente;
     }
 
     /**
@@ -26,7 +29,7 @@ public class ReporteController {
     @PostMapping("/reportes")
     public ResponseEntity<RespuestaReporte> reportar(@Valid @RequestBody SolicitudReporte solicitud,
                                                      HttpServletRequest request) {
-        ResultadoReporte resultado = servicio.reportar(solicitud.url(), request.getRemoteAddr());
+        ResultadoReporte resultado = servicio.reportar(solicitud.url(), ipCliente.de(request));
 
         if (resultado == ResultadoReporte.LIMITE_ALCANZADO) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)

@@ -61,6 +61,7 @@ class FiltroProteccionApiTest {
         assertEquals("default-src 'none'; frame-ancestors 'none'", respuesta.getHeader("Content-Security-Policy"));
         assertEquals("DENY", respuesta.getHeader("X-Frame-Options"));
         assertEquals("no-referrer", respuesta.getHeader("Referrer-Policy"));
+        assertEquals("max-age=31536000; includeSubDomains", respuesta.getHeader("Strict-Transport-Security"));
     }
 
     @Test
@@ -97,6 +98,47 @@ class FiltroProteccionApiTest {
         }
         var respuesta = new MockHttpServletResponse();
         f.doFilter(pedido("10.0.0.99", CUERPO), respuesta, new MockFilterChain());
+        assertEquals(429, respuesta.getStatus());
+    }
+
+    // ---------- Detrás del proxy de Render ----------
+
+    private static FiltroProteccionApi filtroDetrasDeProxy(int porIp) {
+        return new FiltroProteccionApi(
+                new LimitadorPeticiones(porIp, Duration.ofMinutes(1), 1000, Clock.systemUTC()),
+                new LimitadorPeticiones(600, Duration.ofMinutes(1), 1, Clock.systemUTC()),
+                new IpCliente(true));
+    }
+
+    /** Así llega una consulta en Render: la conexión es del proxy y la IP real va al final del encabezado. */
+    private static MockHttpServletRequest pedidoPorProxy(String xForwardedFor) {
+        var r = pedido("10.200.0.1", CUERPO);   // la IP del proxy de Render, igual para todos
+        r.addHeader("X-Forwarded-For", xForwardedFor);
+        return r;
+    }
+
+    @Test
+    void detrasDelProxyCadaPersonaTieneSuPropioLimite() throws Exception {
+        var f = filtroDetrasDeProxy(1);
+        var primera = new MockHttpServletResponse();
+        var segunda = new MockHttpServletResponse();
+        f.doFilter(pedidoPorProxy("200.1.1.1"), primera, new MockFilterChain());
+        f.doFilter(pedidoPorProxy("200.2.2.2"), segunda, new MockFilterChain());
+
+        // Llegan por el mismo proxy, pero son dos personas distintas: ninguna queda bloqueada
+        assertEquals(200, primera.getStatus());
+        assertEquals(200, segunda.getStatus());
+    }
+
+    @Test
+    void inventarElEncabezadoNoSirveParaSaltarseElLimite() throws Exception {
+        var f = filtroDetrasDeProxy(1);
+        // El atacante pone una IP falsa al inicio; Render agrega la real (200.9.9.9) al final
+        f.doFilter(pedidoPorProxy("1.1.1.1, 200.9.9.9"), new MockHttpServletResponse(), new MockFilterChain());
+
+        var respuesta = new MockHttpServletResponse();
+        f.doFilter(pedidoPorProxy("2.2.2.2, 200.9.9.9"), respuesta, new MockFilterChain());
+
         assertEquals(429, respuesta.getStatus());
     }
 
