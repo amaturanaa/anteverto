@@ -17,7 +17,7 @@ import java.time.Duration;
 
 /**
  * Protege la API antes de que la solicitud llegue al controlador (OWASP API4: consumo de recursos).
- *  1. Encabezados de seguridad en todas las respuestas.
+ *  1. Encabezados de seguridad en todas las respuestas (también en las de error).
  *  2. Cuerpo máximo de 4 KB (y con tamaño declarado).
  *  3. Límite de consultas por IP y límite total del servidor.
  *
@@ -57,8 +57,7 @@ public class FiltroProteccionApi extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
 
-        response.setHeader("X-Content-Type-Options", "nosniff");
-        response.setHeader("Cache-Control", "no-store");
+        agregarEncabezadosDeSeguridad(response);
 
         if ("POST".equalsIgnoreCase(request.getMethod())) {
             long largo = request.getContentLengthLong();
@@ -81,6 +80,24 @@ public class FiltroProteccionApi extends OncePerRequestFilter {
         }
 
         chain.doFilter(request, response);
+    }
+
+    /**
+     * Encabezados de seguridad (OWASP Secure Headers). La API solo responde JSON,
+     * así que se bloquea todo lo demás:
+     *  - nosniff: el navegador no adivina el tipo de contenido.
+     *  - no-store: las respuestas no quedan guardadas en cachés.
+     *  - CSP "default-src 'none'": si alguien abre la API en un navegador, no se ejecuta nada.
+     *  - frame-ancestors / X-Frame-Options: nadie puede meter la API dentro de otra página.
+     *  - no-referrer: no se filtra la dirección de origen a otros sitios.
+     * HSTS se agrega cuando el servidor se publique con HTTPS.
+     */
+    static void agregarEncabezadosDeSeguridad(HttpServletResponse response) {
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+        response.setHeader("X-Frame-Options", "DENY");
+        response.setHeader("Referrer-Policy", "no-referrer");
     }
 
     private void responder(HttpServletResponse response, int codigo, String mensaje) throws IOException {
