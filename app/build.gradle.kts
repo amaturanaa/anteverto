@@ -52,10 +52,10 @@ android {
             buildConfigField("String", "URL_BACKEND", "\"http://127.0.0.1:8080/\"")
         }
         release {
-            // R8: reduce y optimiza el código de las librerías en la versión final
+            // R8: reduce, optimiza y ofusca TODA la app en la versión final.
+            // Las excepciones (clases que no se pueden renombrar) van en src/main/keepRules.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
             if (hayFirma) {
                 signingConfig = signingConfigs.getByName("release")
