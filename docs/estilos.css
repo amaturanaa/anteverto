@@ -1,0 +1,119 @@
+/* Anteverto · grafito, crema y dorado (colores del logo). Letra grande para personas mayores. */
+:root {
+  --grafito: #1C1A22;
+  --grafito-claro: #2A2732;
+  --crema: #F3EDE0;
+  --gris-claro: #C9C3D1;
+  --dorado: #D4AF37;
+  --rojo: #EF9A9A;
+  --naranjo: #FFCC80;
+  --verde: #A5D6A7;
+}
+
+* { box-sizing: border-box; }
+
+html { font-size: 20px; }
+
+body {
+  margin: 0;
+  background: var(--grafito);
+  color: var(--crema);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.6;
+}
+
+.saltar {
+  position: absolute;
+  left: -9999px;
+}
+.saltar:focus {
+  left: 1rem;
+  top: 1rem;
+  background: var(--crema);
+  color: var(--grafito);
+  padding: .5rem 1rem;
+}
+
+.portada, main, footer {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.portada {
+  text-align: center;
+  padding-top: 3rem;
+  padding-bottom: 2.5rem;
+}
+.portada img { border-radius: 20px; }
+
+.marca {
+  margin: 1rem 0 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.6rem;
+  letter-spacing: .25em;
+}
+.lema {
+  margin: 0 0 2rem;
+  color: var(--dorado);
+}
+
+h1 {
+  font-size: 1.7rem;
+  line-height: 1.3;
+  margin: 0 0 1rem;
+}
+h2 {
+  font-size: 1.35rem;
+  color: var(--dorado);
+  margin: 0 0 1rem;
+}
+
+.intro { color: var(--gris-claro); }
+
+.estado {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: .4rem 1rem;
+  border: 2px solid var(--dorado);
+  border-radius: 999px;
+  color: var(--dorado);
+  font-size: .9rem;
+}
+
+section {
+  background: var(--grafito-claro);
+  border-radius: 16px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.pasos, .senales { padding-left: 1.4rem; margin: 0; }
+.pasos li, .senales li { margin-bottom: .8rem; }
+
+.consejo {
+  margin: 1rem 0 0;
+  padding-left: 1rem;
+  border-left: 4px solid var(--dorado);
+}
+
+.seguro { color: var(--verde); font-weight: 600; }
+.sospechoso { color: var(--naranjo); font-weight: 600; }
+.peligroso { color: var(--rojo); font-weight: 600; }
+
+code {
+  background: var(--grafito);
+  padding: .1rem .35rem;
+  border-radius: 6px;
+}
+
+a { color: var(--dorado); }
+a:focus-visible { outline: 3px solid var(--crema); outline-offset: 2px; }
+
+footer {
+  padding-top: 1rem;
+  padding-bottom: 3rem;
+  color: var(--gris-claro);
+  font-size: .85rem;
+  text-align: center;
+}
