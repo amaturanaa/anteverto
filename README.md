@@ -6,6 +6,8 @@
 [![CodeQL](https://github.com/amaturanaa/anteverto/actions/workflows/codeql.yml/badge.svg)](https://github.com/amaturanaa/anteverto/actions/workflows/codeql.yml)
 [![Dependencias](https://github.com/amaturanaa/anteverto/actions/workflows/dependencias.yml/badge.svg)](https://github.com/amaturanaa/anteverto/actions/workflows/dependencias.yml)
 
+🌐 **Sitio web:** [amaturanaa.github.io/anteverto](https://amaturanaa.github.io/anteverto/) · 🔒 [Política de privacidad](PRIVACIDAD.md)
+
 Anteverto es una app Android que revisa los mensajes y links que llegan por SMS, WhatsApp o correo, y avisa si son una estafa **antes** de que la persona los abra.
 
 Está pensada para personas mayores en Chile (letra grande, explicaciones simples, nada de tecnicismos), pero sirve para cualquiera: basta con compartir el mensaje a la app.
@@ -103,6 +105,8 @@ anteverto/
 │       ├── red/         Expansión segura de links acortados
 │       ├── limite/      Límite de consultas y cabeceras
 │       └── seguridad/   Validación de URLs y errores
+├── docs/                Sitio web (GitHub Pages)
+├── PRIVACIDAD.md        Política de privacidad
 └── .github/             Pruebas, CodeQL, revisión de dependencias y Dependabot
 ```
 
@@ -168,10 +172,11 @@ cd backend && ./mvnw test            # backend (necesita Docker abierto)
 - ✅ Análisis local, Google Safe Browsing, expansión de links acortados
 - ✅ Reportes, historial, recibir desde "Compartir"
 - ✅ Pipeline de seguridad (CodeQL, Dependabot, revisión de dependencias)
+- ✅ Versión release firmada y optimizada con R8 (la llave nunca está en el repo)
+- ✅ [Política de privacidad](PRIVACIDAD.md)
+- ✅ [Sitio web de prevención de estafas](https://amaturanaa.github.io/anteverto/)
 - 🔜 Pruebas con personas mayores
-- 🔜 Firma y optimización para publicar (R8, keystore)
-- 🔜 Política de privacidad
-- 🔜 Sitio web de prevención de estafas
+- 🔜 Servidor publicado en Internet
 
 ## Autor
 
