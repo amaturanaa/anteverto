@@ -5,6 +5,18 @@
     <!-- Para consultar al servidor de Anteverto -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Para encontrar el navegador de verdad (Chrome, Firefox...) y abrir ahí los links seguros.
+         Sin esto, desde Android 11 la app no puede ver qué navegadores hay instalados. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+
+            <category android:name="android.intent.category.BROWSABLE" />
+
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -36,6 +48,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
 
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!-- Navegador predeterminado: si la persona elige Anteverto como navegador,
+                 cada link que toque en otra app llega aquí primero para revisarlo.
+                 Solo http y https. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="http" />
+                <data android:scheme="https" />
             </intent-filter>
         </activity>
     </application>

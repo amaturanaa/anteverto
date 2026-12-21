@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.anteverto.app.analisis.MotorAnalisis
+import cl.anteverto.app.analisis.NivelRiesgo
 import cl.anteverto.app.analisis.ResultadoMensaje
 import cl.anteverto.app.datos.RepositorioHistorial
 import cl.anteverto.app.remoto.CombinadorResultados
@@ -16,6 +17,8 @@ import cl.anteverto.app.remoto.PreparadorUrls
 import cl.anteverto.app.remoto.ReportadorRemoto
 import cl.anteverto.app.remoto.VeredictoRemoto
 import cl.anteverto.app.remoto.VerificadorRemoto
+import cl.anteverto.app.seguridad.DecisionApertura
+import cl.anteverto.app.seguridad.PoliticaApertura
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -72,6 +75,14 @@ class RevisarViewModel(
     var reportes by mutableStateOf<Map<String, EstadoReporte>>(emptyMap())
         private set
 
+    /**
+     * Link que se puede abrir solo, sin preguntar (cuando Anteverto es el navegador).
+     * Solo se llena con sitios OFICIALES y seguros; todo lo demás muestra el resultado.
+     * La pantalla lo abre en el navegador de verdad y llama a [linkAbierto].
+     */
+    var linkParaAbrirSolo by mutableStateOf<String?>(null)
+        private set
+
     /** Cambia cada vez que se revisa o se edita, para descartar respuestas viejas del servidor. */
     private var revision = 0
     private var trabajoEnLinea: Job? = null
@@ -85,6 +96,7 @@ class RevisarViewModel(
             aviso = null
         }
         resultado = null
+        linkParaAbrirSolo = null
         cancelarEnLinea()
     }
 
@@ -110,6 +122,39 @@ class RevisarViewModel(
         }
         cambiarTexto(textoCompartido)
         revisar()
+    }
+
+    /**
+     * Link que la persona tocó en otra app, cuando Anteverto es el navegador predeterminado.
+     * Seguridad: se trata igual que un mensaje compartido (texto NO confiable).
+     * Solo un sitio oficial y seguro se abre sin preguntar; un link acortado, sospechoso,
+     * peligroso o simplemente desconocido siempre muestra el resultado primero.
+     */
+    fun recibirLink(url: String?) {
+        compartidos++
+        if (url.isNullOrBlank()) {
+            limpiar()
+            aviso = "No llegó ningún link. Copia el mensaje y usa el botón \"Pegar\"."
+            return
+        }
+        cambiarTexto(url)
+        revisar()
+        linkParaAbrirSolo = linkOficialSeguro(resultado)
+    }
+
+    /** La pantalla ya abrió el link en el navegador: no se vuelve a abrir. */
+    fun linkAbierto() {
+        linkParaAbrirSolo = null
+    }
+
+    private fun linkOficialSeguro(r: ResultadoMensaje?): String? {
+        if (r == null) return null
+        val link = r.links.singleOrNull() ?: return null
+        if (r.nivel != NivelRiesgo.SEGURO || !link.esOficial) return null
+        val decision = PoliticaApertura.decidir(link, r.nivel) as? DecisionApertura.Permitida
+            ?: return null
+        if (decision.dobleConfirmacion || decision.advertencia != null) return null
+        return decision.url
     }
 
     fun revisar() {
@@ -180,6 +225,7 @@ class RevisarViewModel(
         texto = ""
         resultado = null
         aviso = null
+        linkParaAbrirSolo = null
         cancelarEnLinea()
     }
 

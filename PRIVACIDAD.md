@@ -9,7 +9,7 @@ Esta política explica, en palabras simples, qué datos usa la app y qué hace c
 ## En resumen
 
 - No necesitas crear una cuenta ni dar tu nombre, teléfono o correo.
-- La app **no lee tus mensajes**: solo revisa el texto que tú pegas o compartes con ella.
+- La app **no lee tus mensajes**: solo revisa el texto que tú pegas o compartes con ella, o el link que tocas si la eliges como navegador.
 - Al servidor de Anteverto **solo se envían los links**, nunca el texto del mensaje.
 - Tu historial **se queda en tu celular** y puedes borrarlo cuando quieras.
 - No hay publicidad, no se venden datos y no se usan herramientas de seguimiento.
@@ -20,12 +20,14 @@ Anteverto solo pide permiso para **usar Internet**, que necesita para consultar 
 
 No pide acceso a tus SMS, contactos, fotos, ubicación, micrófono ni cámara.
 
-## 2. Qué pasa cuando revisas un mensaje
+## 2. Qué pasa cuando revisas un mensaje o tocas un link
 
 1. **En tu celular:** la app busca los links dentro del texto y los analiza (por ejemplo, si imitan a una institución chilena). Este análisis no envía nada a Internet.
 2. **Revisión en línea:** la app envía **solo los links** (no el mensaje) al servidor de Anteverto, que:
-    - Si el link está acortado (como bit.ly), consulta al servicio acortador para saber a qué sitio lleva realmente.
-    - Consulta a **Google Safe Browsing**, un servicio de Google que mantiene una lista de sitios peligrosos. Para eso, Google recibe el link. Puedes leer la política de privacidad de Google en <https://policies.google.com/privacy>.
+   - Si el link está acortado (como bit.ly), consulta al servicio acortador para saber a qué sitio lleva realmente.
+   - Consulta a **Google Safe Browsing**, un servicio de Google que mantiene una lista de sitios peligrosos. Para eso, Google recibe el link. Puedes leer la política de privacidad de Google en <https://policies.google.com/privacy>.
+
+Si eliges Anteverto como **navegador predeterminado**, cada link que tocas en otra app (WhatsApp, SMS, correo) llega primero a Anteverto y se revisa igual que un mensaje. Si es un sitio oficial, se abre al tiro en tu navegador habitual (por ejemplo, Chrome). Si no, te muestra el resultado antes de abrirlo. Anteverto solo revisa el link que tocaste: no ve ni guarda las páginas que visitas después en tu navegador.
 
 El servidor **no guarda** los links que revisas. Por seguridad, recuerda por unos minutos la respuesta de Google para no repetir la misma consulta, y usa la dirección IP de tu conexión solo en memoria para limitar la cantidad de consultas por minuto. Ninguno de esos datos se guarda en una base de datos.
 

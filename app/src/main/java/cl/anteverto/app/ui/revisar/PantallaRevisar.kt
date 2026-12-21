@@ -18,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,12 +32,18 @@ import kotlinx.coroutines.launch
 
 /**
  * Pantalla donde la persona pega el mensaje o link que recibió y lo revisa.
+ *
+ * @param mostrarOfertaNavegador true si Anteverto todavía NO es el navegador predeterminado:
+ *                               se muestra una tarjeta para activarlo.
+ * @param onUsarComoNavegador    abre la ventana de Android para elegir el navegador.
  */
 @Composable
 fun PantallaRevisar(
     viewModel: RevisarViewModel,
     modifier: Modifier = Modifier,
-    onVerHistorial: () -> Unit = {}
+    onVerHistorial: () -> Unit = {},
+    mostrarOfertaNavegador: Boolean = false,
+    onUsarComoNavegador: () -> Unit = {}
 ) {
     // Privacidad: el portapapeles se lee SOLO cuando la persona presiona "Pegar"
     val portapapeles = LocalClipboard.current
@@ -143,6 +150,50 @@ fun PantallaRevisar(
             Spacer(Modifier.width(10.dp))
             Text("Mensajes revisados", style = MaterialTheme.typography.labelLarge)
         }
+
+        if (mostrarOfertaNavegador) {
+            TarjetaNavegador(onActivar = onUsarComoNavegador)
+        }
+    }
+}
+
+/**
+ * Invita a usar Anteverto como navegador: así cada link que se toque se revisa solo.
+ * Es opcional: la app funciona igual pegando o compartiendo los mensajes.
+ */
+@Composable
+private fun TarjetaNavegador(onActivar: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "Revisa cada link que toques",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Si eliges Anteverto como navegador, cada link que toques en WhatsApp, " +
+                        "SMS o correo pasa primero por aquí. Los sitios oficiales se abren al tiro " +
+                        "en tu navegador de siempre; los peligrosos se bloquean.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = onActivar,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text("Activar", style = MaterialTheme.typography.labelLarge)
+            }
+        }
     }
 }
 
@@ -153,7 +204,7 @@ private fun PantallaRevisarPreview() {
         cambiarTexto("Correos Chile: su paquete está retenido. Pague las tasas en https://correoschile-tasas.top/pago")
     }
     AntevertoTheme(darkTheme = false) {
-        PantallaRevisar(viewModel = viewModel)
+        PantallaRevisar(viewModel = viewModel, mostrarOfertaNavegador = true)
     }
 }
 

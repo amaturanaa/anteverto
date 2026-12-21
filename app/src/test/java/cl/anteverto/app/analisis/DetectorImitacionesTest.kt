@@ -71,6 +71,16 @@ class DetectorImitacionesTest {
     }
 
     @Test
+    fun detectaSiglaPegadaACl() {
+        // Caso real: SMS falso de la TGR con el link tgrcl.cc
+        val tgr = detectar("https://www.tgrcl.cc/cl")!!
+        assertEquals("tgr.cl", tgr.marca.dominio)
+        assertEquals(TipoImitacion.MARCA_EN_DOMINIO, tgr.tipo)
+        assertEquals(TipoImitacion.MARCA_EN_DOMINIO, detectar("https://siichile.com")!!.tipo)
+        assertEquals(TipoImitacion.MARCA_EN_DOMINIO, detectar("https://cltgr.top/pago")!!.tipo)
+    }
+
+    @Test
     fun detectaMarcaConGuionesYNumeros() {
         // "banco-estad0" → con guion y un cero
         val resultado = detectar("https://banco-estad0-clientes.site")!!
