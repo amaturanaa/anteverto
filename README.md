@@ -12,7 +12,7 @@ Está pensada para personas mayores en Chile (letra grande, explicaciones simple
 
 > 🚧 Proyecto personal en desarrollo. Todavía no está publicado en Google Play.
 
-(https://github.com/user-attachments/assets/67a40f08-2510-4c51-8de8-9dd97ad4ca36)
+https://github.com/user-attachments/assets/67a40f08-2510-4c51-8de8-9dd97ad4ca36
 
 ---
 
