@@ -8,7 +8,11 @@ updates:
       day: "monday"
     commit-message:
       prefix: "chore"
-
+    # Kotlin: solo correcciones (2.4.x). Una versión nueva de Kotlin (2.5, 3.0...)
+    # se sube a mano cuando CodeQL ya la soporte; si no, CodeQL falla y bloquea el PR.
+    ignore:
+      - dependency-name: "org.jetbrains.kotlin*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     # Las versiones menores y correcciones llegan juntas en UN solo PR por semana.
     # Las versiones mayores (cambios grandes) siguen llegando una por una.
     groups:
