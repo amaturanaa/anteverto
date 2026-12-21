@@ -41,8 +41,26 @@ class FiltroProteccionApiTest {
         filtro(30, 600).doFilter(pedido("1.1.1.1", CUERPO), respuesta, cadena);
 
         assertNotNull(cadena.getRequest());   // llegó al controlador
+        assertEncabezadosDeSeguridad(respuesta);
+    }
+
+    // Las respuestas de error también deben ir protegidas
+    @Test
+    void lasRespuestasDeErrorTambienLlevanEncabezadosDeSeguridad() throws Exception {
+        var respuesta = new MockHttpServletResponse();
+        var gigante = "{\"url\":\"" + "a".repeat(5000) + "\"}";
+        filtro(30, 600).doFilter(pedido("1.1.1.1", gigante), respuesta, new MockFilterChain());
+
+        assertEquals(413, respuesta.getStatus());
+        assertEncabezadosDeSeguridad(respuesta);
+    }
+
+    private static void assertEncabezadosDeSeguridad(MockHttpServletResponse respuesta) {
         assertEquals("nosniff", respuesta.getHeader("X-Content-Type-Options"));
         assertEquals("no-store", respuesta.getHeader("Cache-Control"));
+        assertEquals("default-src 'none'; frame-ancestors 'none'", respuesta.getHeader("Content-Security-Policy"));
+        assertEquals("DENY", respuesta.getHeader("X-Frame-Options"));
+        assertEquals("no-referrer", respuesta.getHeader("Referrer-Policy"));
     }
 
     @Test

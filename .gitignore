@@ -13,3 +13,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Seguridad: secretos y llaves NUNCA se suben a Git
+.env
+*.env
+*.jks
+*.keystore
+keystore.properties
